@@ -191,6 +191,17 @@ describe('VayuMitra App integration', () => {
           const persona = body.profile?.persona === 'community' ? 'community' : 'family';
           return new Response(JSON.stringify(makePlanResponse(persona)), { status: 200 });
         }
+        if (url.includes('/chat')) {
+          return new Response(
+            JSON.stringify({
+              answer: 'Ventilate briefly between 14:00 and 16:00.',
+              why_it_matters: ['Afternoon solar warming lowers ground-level PM2.5.'],
+              source: 'deterministic_fallback',
+              medical_disclaimer: 'Environmental guidance only.',
+            }),
+            { status: 200 },
+          );
+        }
         return new Response('[]', { status: 200 });
       }),
     );
@@ -220,5 +231,14 @@ describe('VayuMitra App integration', () => {
 
     await user.click(screen.getByRole('button', { name: /Large text size/i }));
     expect(document.documentElement.classList.contains('text-scale-lg')).toBe(true);
+
+    const simBtn = screen.getByRole('button', { name: /Simulate Severe Smog \(AQI 450\+\)/i });
+    await user.click(simBtn);
+    expect(screen.getByRole('button', { name: /Exit Severe Smog Simulation/i })).toBeInTheDocument();
+
+    const chatInput = await screen.findByLabelText(/Ask VayuMitra a smog or clean-air question/i);
+    await user.type(chatInput, 'When should I open windows?');
+    await user.click(screen.getByRole('button', { name: /Send question/i }));
+    expect(await screen.findByText(/Ventilate briefly between 14:00 and 16:00\./i)).toBeInTheDocument();
   });
 });

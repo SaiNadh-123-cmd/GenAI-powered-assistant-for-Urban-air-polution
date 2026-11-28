@@ -158,3 +158,36 @@ async def test_aqi_cache_hit_behavior() -> None:
     assert first.cached is False
     assert second.cached is True
     assert mock_client.get.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_aqi_network_error_falls_back_gracefully() -> None:
+    """Network failures on Open-Meteo should degrade gracefully to simulated profile."""
+    import httpx
+
+    mock_client = AsyncMock()
+    mock_client.__aenter__.return_value = mock_client
+    mock_client.get.side_effect = httpx.ConnectError("Network unreachable")
+
+    with patch("app.services.aqi_service.httpx.AsyncClient", return_value=mock_client):
+        result = await get_air_quality("Delhi", 28.6139, 77.2090)
+
+    assert result.is_simulated is True
+    assert result.current_naqi > 0
+    assert len(result.hourly_forecast) == 24
+
+
+def test_ttl_lru_cache_eviction_and_expiry() -> None:
+    """Verify TTLLRUCache evicts oldest items at maxsize and expires old entries."""
+    from app.core.cache import TTLLRUCache
+
+    cache: TTLLRUCache[str] = TTLLRUCache(maxsize=2, default_ttl_seconds=60)
+    cache.set("k1", "v1")
+    cache.set("k2", "v2")
+    assert cache.get("k1") == "v1"
+    cache.set("k3", "v3")
+    assert cache.get("k2") is None
+    assert cache.size() == 2
+    cache.clear()
+    assert cache.size() == 0
+

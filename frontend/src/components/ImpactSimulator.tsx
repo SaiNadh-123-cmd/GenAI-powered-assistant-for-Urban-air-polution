@@ -149,10 +149,9 @@ export function ImpactSimulator({
             const checked = selectedActionIds.includes(item.id);
             const checkboxId = `impact-action-${item.id}`;
             return (
-              <label
+              <div
                 key={item.id}
-                htmlFor={checkboxId}
-                className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors ${
+                className={`flex items-start gap-2.5 rounded-xl border p-3 transition-colors ${
                   checked
                     ? 'border-teal-700 bg-teal-50'
                     : 'border-slate-200 bg-white hover:bg-slate-50 hc-surface'
@@ -165,11 +164,15 @@ export function ImpactSimulator({
                   onChange={() => onToggleAction(item.id)}
                   className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-400 text-teal-700"
                 />
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-slate-900 hc-muted">{item.title}</div>
-                  <p className="mt-0.5 text-xs text-slate-600 hc-muted">{item.description}</p>
-                </div>
-              </label>
+                <label htmlFor={checkboxId} className="min-w-0 cursor-pointer">
+                  <span className="block text-sm font-semibold text-slate-900 hc-muted">
+                    {item.title}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-slate-600 hc-muted">
+                    {item.description}
+                  </span>
+                </label>
+              </div>
             );
           })}
         </div>

@@ -180,6 +180,23 @@ export function LocationIntake({
             Test winter smog emergencies (e.g. Delhi NCR NAQI 450+) without waiting for a live spike.
           </p>
 
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onChangeSimulatedNaqi(simulatedNaqi !== null && simulatedNaqi >= 450 ? null : 455)}
+              aria-pressed={simulatedNaqi !== null && simulatedNaqi >= 450}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                simulatedNaqi !== null && simulatedNaqi >= 450
+                  ? 'border-rose-800 bg-rose-900 text-white'
+                  : 'border-rose-300 bg-white text-rose-900 hover:bg-rose-50 hc-surface'
+              }`}
+            >
+              {simulatedNaqi !== null && simulatedNaqi >= 450
+                ? 'Exit Severe Smog Simulation'
+                : 'Simulate Severe Smog (AQI 450+)'}
+            </button>
+          </div>
+
           {simulationEnabled && (
             <div className="mt-3 space-y-2">
               <div className="flex items-center justify-between gap-3">

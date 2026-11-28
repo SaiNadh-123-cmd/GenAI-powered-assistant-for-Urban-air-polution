@@ -275,3 +275,110 @@ def test_plan_and_chat_with_mocked_gemini() -> None:
         assert chat_res.status_code == 200
         assert chat_res.json()["source"] == "gemini"
         assert len(chat_res.json()["why_it_matters"]) >= 1
+
+
+def test_location_search_and_resolve_endpoints() -> None:
+    """Verify /locations/search and /air-quality/resolve with mocked geocoding."""
+    from app.models.schemas import CitySearchResult
+
+    client = TestClient(app)
+    cities = [
+        CitySearchResult(
+            name="New Delhi",
+            admin1="Delhi",
+            country="India",
+            latitude=28.6139,
+            longitude=77.2090,
+            timezone="Asia/Kolkata",
+        ),
+        CitySearchResult(
+            name="Delhi",
+            admin1="Ontario",
+            country="Canada",
+            latitude=42.85,
+            longitude=-80.5,
+            timezone="America/Toronto",
+        ),
+    ]
+    with patch("app.api.routes.search_cities", AsyncMock(return_value=cities)):
+        search_res = client.get("/api/v1/locations/search", params={"q": "Delhi"})
+        assert search_res.status_code == 200
+        assert len(search_res.json()) == 2
+
+        resolve_res = client.get(
+            "/api/v1/air-quality/resolve",
+            params={"q": "Delhi", "simulated_naqi": 410},
+        )
+        assert resolve_res.status_code == 200
+        assert resolve_res.json()["current_category"] == "Severe"
+
+    with patch("app.api.routes.search_cities", AsyncMock(return_value=[])):
+        missing = client.get("/api/v1/air-quality/resolve", params={"q": "NoSuchCity"})
+        assert missing.status_code == 404
+
+
+def test_hinglish_purifier_fallback_and_gemini_error_recovery() -> None:
+    """Verify Hinglish + purifier_enabled fallback and graceful recovery when Gemini raises."""
+    client = TestClient(app)
+    with_key_settings = Settings(
+        gemini_api_key="test-fake-key-for-unit-tests",
+        gemini_model="gemini-3.8-flash",
+    )
+    failing_aio_models = MagicMock()
+    failing_aio_models.generate_content = AsyncMock(side_effect=RuntimeError("Rate limited"))
+    failing_client = MagicMock()
+    failing_client.aio.models = failing_aio_models
+
+    with (
+        patch("app.services.genai_service.get_settings", return_value=with_key_settings),
+        patch("app.services.genai_service.genai.Client", return_value=failing_client),
+    ):
+        plan_res = client.post(
+            "/api/v1/plan",
+            json={
+                "location_name": "Lucknow",
+                "latitude": 26.8467,
+                "longitude": 80.9462,
+                "simulated_naqi": 420,
+                "profile": {
+                    "persona": "family",
+                    "vulnerable_members": ["elderly"],
+                    "home_type": "independent_house",
+                    "commute_mode": "two_wheeler",
+                    "budget_tier": "purifier_enabled",
+                    "language": "hinglish",
+                    "household_notes": "Near highway",
+                },
+            },
+        )
+        assert plan_res.status_code == 200
+        body = plan_res.json()
+        assert body["source"] == "deterministic_fallback"
+        assert "mein abhi NAQI" in body["plan"]["summary"]
+        assert "saans ki takleef" in body["medical_disclaimer"]
+
+        for q in ("Should I wear N95 mask?", "How does carpool commute help?", "General tips"):
+            chat_res = client.post(
+                "/api/v1/chat",
+                json={
+                    "question": q,
+                    "history": [],
+                    "location_name": "Lucknow",
+                    "latitude": 26.8467,
+                    "longitude": 80.9462,
+                    "simulated_naqi": 420,
+                    "profile": {
+                        "persona": "family",
+                        "vulnerable_members": ["elderly"],
+                        "home_type": "hostel_pg",
+                        "commute_mode": "wfh",
+                        "budget_tier": "low_cost",
+                        "language": "hinglish",
+                        "household_notes": "",
+                    },
+                },
+            )
+            assert chat_res.status_code == 200
+            assert chat_res.json()["source"] == "deterministic_fallback"
+            assert len(chat_res.json()["why_it_matters"]) >= 1
+
