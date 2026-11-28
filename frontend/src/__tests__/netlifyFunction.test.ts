@@ -130,6 +130,7 @@ describe('Netlify serverless API function parity', () => {
       }),
     });
     expect(rateLimited.statusCode).toBe(429);
-    expect(Number(rateLimited.headers['Retry-After'])).toBeGreaterThanOrEqual(1);
+    const rateHeaders = rateLimited.headers as Record<string, string>;
+    expect(Number(rateHeaders['Retry-After'])).toBeGreaterThanOrEqual(1);
   });
 });

@@ -27,6 +27,12 @@ frontend/dist/
 frontend/coverage/
 *.tsbuildinfo
 
+# Netlify Functions (never track declarations or tests inside functions/)
+netlify/functions/**/*.d.ts
+netlify/functions/**/*.d.mts
+netlify/functions/**/*.test.*
+netlify/functions/**/*.spec.*
+
 # OS / Editor
 .DS_Store
 Thumbs.db
