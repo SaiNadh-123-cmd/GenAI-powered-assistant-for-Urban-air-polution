@@ -1,5 +1,7 @@
 import type { NAQICategory } from '../types';
 
+export { formatHourLabel } from '../../../shared/naqi';
+
 /** Colorblind-safe badge styling and guidance per CPCB NAQI category. */
 export interface NAQIVisualStyle {
   badgeClasses: string;
@@ -47,13 +49,3 @@ export const NAQI_STYLE_MAP: Record<NAQICategory, NAQIVisualStyle> = {
     guidance: 'Public health emergency smog: stay indoors with filtration and wet-mopping.',
   },
 };
-
-/** Format an ISO timestamp or time string into a concise HH:MM label. */
-export function formatHourLabel(isoTime: string): string {
-  if (!isoTime) return '--:--';
-  const tIndex = isoTime.indexOf('T');
-  if (tIndex >= 0 && isoTime.length >= tIndex + 6) {
-    return isoTime.slice(tIndex + 1, tIndex + 6);
-  }
-  return isoTime.slice(0, 5);
-}

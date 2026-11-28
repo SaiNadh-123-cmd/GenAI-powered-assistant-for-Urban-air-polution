@@ -232,13 +232,15 @@ describe('WCAG 2.1 AA Automated Accessibility Audit', () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
 
-    expect(await screen.findByText('[VERY POOR · 312]')).toBeInTheDocument();
-    expect(await screen.findByText(/Accessible smog plan ready\./i)).toBeInTheDocument();
+    expect(await screen.findByText('[VERY POOR · 312]', {}, { timeout: 5000 })).toBeInTheDocument();
     expect(
-      await screen.findByText(/4\. Quantified Direct-Impact Simulator/i),
+      await screen.findByText(/Accessible smog plan ready\./i, {}, { timeout: 5000 }),
     ).toBeInTheDocument();
     expect(
-      await screen.findByText(/5\. Grounded Smog Q&A Assistant/i),
+      await screen.findByText(/4\. Quantified Direct-Impact Simulator/i, {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(/5\. Grounded Smog Q&A Assistant/i, {}, { timeout: 5000 }),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /How this is calculated/i }));

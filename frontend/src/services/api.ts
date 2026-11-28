@@ -17,7 +17,6 @@ const API_BASE =
 
 interface ApiErrorPayload {
   detail?: string;
-  error?: string;
   code?: string;
 }
 
@@ -34,28 +33,31 @@ export class ApiError extends Error {
   }
 }
 
+function parseErrorPayload(rawText: string, status: number): { message: string; code: string } {
+  const fallback = { message: `Request failed (${status})`, code: `HTTP_${status}` };
+  if (!rawText.trim()) return fallback;
+  if (!rawText.trimStart().startsWith('{')) {
+    return { message: `${fallback.message}: ${rawText.slice(0, 120)}`, code: fallback.code };
+  }
+  const parsed = JSON.parse(rawText) as ApiErrorPayload;
+  return {
+    message: parsed.detail ?? fallback.message,
+    code: parsed.code ?? fallback.code,
+  };
+}
+
 async function handleJsonResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
-    let message = `Request failed (${response.status})`;
-    let code = `HTTP_${response.status}`;
     const rawText = await response.text();
-    if (rawText) {
-      try {
-        const parsed = JSON.parse(rawText) as ApiErrorPayload;
-        if (parsed.detail) message = parsed.detail;
-        if (parsed.code) code = parsed.code;
-      } catch {
-        message = `${message}: ${rawText.slice(0, 120)}`;
-      }
-    }
+    const { message, code } = parseErrorPayload(rawText, response.status);
     throw new ApiError(message, response.status, code);
   }
   return (await response.json()) as T;
 }
 
-async function postJson<TResponse, TBody>(
+async function postJson<TResponse>(
   endpoint: string,
-  body: TBody,
+  body: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<TResponse> {
   const response = await fetch(`${API_BASE}${endpoint}`, {
@@ -110,7 +112,7 @@ export async function generateActionPlan(
   },
   signal?: AbortSignal,
 ): Promise<ActionPlanResponse> {
-  return postJson<ActionPlanResponse, Record<string, unknown>>(
+  return postJson<ActionPlanResponse>(
     '/plan',
     {
       location_name: params.locationName,
@@ -124,9 +126,7 @@ export async function generateActionPlan(
 }
 
 /** Fetch the catalog of deterministic Impact Simulator interventions. */
-export async function fetchImpactCatalog(
-  signal?: AbortSignal,
-): Promise<ImpactActionCatalogItem[]> {
+export async function fetchImpactCatalog(signal?: AbortSignal): Promise<ImpactActionCatalogItem[]> {
   const response = await fetch(`${API_BASE}/impact/catalog`, { signal });
   return handleJsonResponse<ImpactActionCatalogItem[]>(response);
 }
@@ -141,7 +141,7 @@ export async function calculateImpact(
   },
   signal?: AbortSignal,
 ): Promise<ImpactResponse> {
-  return postJson<ImpactResponse, Record<string, unknown>>(
+  return postJson<ImpactResponse>(
     '/impact',
     {
       selected_action_ids: params.selectedActionIds,
@@ -166,7 +166,7 @@ export async function sendChatQuestion(
   },
   signal?: AbortSignal,
 ): Promise<ChatResponse> {
-  return postJson<ChatResponse, Record<string, unknown>>(
+  return postJson<ChatResponse>(
     '/chat',
     {
       question: params.question,

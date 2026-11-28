@@ -1,3 +1,4 @@
+import { FALLBACK_CITIES } from '../../../shared/constants';
 import type {
   BudgetTier,
   CommuteMode,
@@ -17,21 +18,21 @@ export const SEVERE_SMOG_SIMULATION_NAQI = 455;
 /** Quick simulation NAQI preset buttons for rapid scenario testing. */
 export const SIMULATION_PRESETS = [260, 380, 455] as const;
 
-/** Default Indian metro location loaded on initial render. */
-export const DEFAULT_LOCATION: SelectedLocation = {
-  name: 'New Delhi, Delhi',
-  latitude: 28.6139,
-  longitude: 77.209,
-};
+function toSelectedLocation(city: (typeof FALLBACK_CITIES)[number]): SelectedLocation {
+  return {
+    name: city.admin1 ? `${city.name}, ${city.admin1}` : `${city.name}, ${city.country}`,
+    latitude: city.latitude,
+    longitude: city.longitude,
+  };
+}
 
-/** Quick-pick Indian city coordinates for single-click evaluation. */
-export const QUICK_CITIES: readonly SelectedLocation[] = [
-  DEFAULT_LOCATION,
-  { name: 'Gurugram, Haryana', latitude: 28.4595, longitude: 77.0266 },
-  { name: 'Noida, Uttar Pradesh', latitude: 28.5355, longitude: 77.391 },
-  { name: 'Mumbai, Maharashtra', latitude: 19.076, longitude: 72.8777 },
-  { name: 'Bengaluru, Karnataka', latitude: 12.9716, longitude: 77.5946 },
-];
+/** Quick-pick Indian city coordinates derived from shared fallback cities. */
+export const QUICK_CITIES: readonly SelectedLocation[] = FALLBACK_CITIES.slice(0, 5).map(
+  toSelectedLocation,
+);
+
+/** Default Indian metro location loaded on initial render. */
+export const DEFAULT_LOCATION: SelectedLocation = QUICK_CITIES[0];
 
 /** Default household profile on initial load. */
 export const DEFAULT_PROFILE: UserProfile = {

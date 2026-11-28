@@ -2,7 +2,8 @@ import { Wind } from 'lucide-react';
 import type { TextScale } from '../types';
 import { AccessibilityToolbar } from './AccessibilityToolbar';
 
-interface HeaderProps {
+/** Props for the application header and inclusive controls bar. */
+export interface HeaderProps {
   highContrast: boolean;
   onToggleHighContrast: () => void;
   textScale: TextScale;
@@ -12,6 +13,30 @@ interface HeaderProps {
   onReadAloud: () => void;
 }
 
+const SECTION_LINKS = [
+  { href: '#smog-telemetry', label: 'Smog Live' },
+  { href: '#action-plan', label: 'Action Plan' },
+  { href: '#impact-simulator', label: 'Impact Math' },
+  { href: '#smog-chat', label: 'Ask VayuMitra' },
+] as const;
+
+function SectionNavLinks() {
+  return (
+    <nav aria-label="Section shortcuts" className="flex flex-wrap gap-3 text-sm font-medium">
+      {SECTION_LINKS.map((link) => (
+        <a
+          key={link.href}
+          href={link.href}
+          className="text-teal-800 underline-offset-4 hover:underline hc-muted"
+        >
+          {link.label}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/** Semantic header with skip-to-main link, single H1, nav shortcuts, and accessibility bar. */
 export function Header(props: HeaderProps) {
   return (
     <header className="border-b border-slate-200 bg-white shadow-sm hc-surface">
@@ -32,27 +57,14 @@ export function Header(props: HeaderProps) {
               VayuMitra — Urban Smog &amp; Clean-Air Action Assistant
             </h1>
             <p className="text-sm text-slate-600 hc-muted">
-              Real-time Indian CPCB NAQI intelligence, personalized routines &amp; verified impact math
+              Real-time Indian CPCB NAQI intelligence, personalized routines &amp; verified impact
+              math
             </p>
           </div>
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between lg:justify-end">
-          <nav aria-label="Section shortcuts" className="flex flex-wrap gap-3 text-sm font-medium">
-            <a href="#smog-telemetry" className="text-teal-800 underline-offset-4 hover:underline hc-muted">
-              Smog Live
-            </a>
-            <a href="#action-plan" className="text-teal-800 underline-offset-4 hover:underline hc-muted">
-              Action Plan
-            </a>
-            <a href="#impact-simulator" className="text-teal-800 underline-offset-4 hover:underline hc-muted">
-              Impact Math
-            </a>
-            <a href="#smog-chat" className="text-teal-800 underline-offset-4 hover:underline hc-muted">
-              Ask VayuMitra
-            </a>
-          </nav>
-
+          <SectionNavLinks />
           <AccessibilityToolbar {...props} />
         </div>
       </div>

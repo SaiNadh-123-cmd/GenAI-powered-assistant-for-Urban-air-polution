@@ -21,7 +21,12 @@ describe('Pure utilities, ApiError, and useCitySearch hook', () => {
   it('raises typed ApiError with structured backend error payload or fallback text', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response(JSON.stringify({ detail: 'Rate limit hit', code: 'HTTP_429' }), { status: 429 })),
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ detail: 'Rate limit hit', code: 'HTTP_429' }), {
+            status: 429,
+          }),
+      ),
     );
 
     await expect(
@@ -38,7 +43,10 @@ describe('Pure utilities, ApiError, and useCitySearch hook', () => {
       message: 'Rate limit hit',
     });
 
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('Bad Gateway', { status: 502 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('Bad Gateway', { status: 502 })),
+    );
     try {
       await fetchAirQuality({
         locationName: 'Delhi',
@@ -56,20 +64,21 @@ describe('Pure utilities, ApiError, and useCitySearch hook', () => {
 
   it('debounces city search by 350ms and skips short queries', async () => {
     vi.useFakeTimers();
-    const fetchMock = vi.fn(async () =>
-      new Response(
-        JSON.stringify([
-          {
-            name: 'New Delhi',
-            admin1: 'Delhi',
-            country: 'India',
-            latitude: 28.6139,
-            longitude: 77.209,
-            timezone: 'Asia/Kolkata',
-          },
-        ]),
-        { status: 200 },
-      ),
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify([
+            {
+              name: 'New Delhi',
+              admin1: 'Delhi',
+              country: 'India',
+              latitude: 28.6139,
+              longitude: 77.209,
+              timezone: 'Asia/Kolkata',
+            },
+          ]),
+          { status: 200 },
+        ),
     );
     vi.stubGlobal('fetch', fetchMock);
 

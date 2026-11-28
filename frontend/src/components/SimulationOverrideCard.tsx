@@ -7,12 +7,54 @@ export interface SimulationOverrideCardProps {
   onChangeSimulatedNaqi: (value: number | null) => void;
 }
 
+function SimulationRangeControls({
+  simulatedNaqi,
+  onChangeSimulatedNaqi,
+}: {
+  simulatedNaqi: number;
+  onChangeSimulatedNaqi: (value: number | null) => void;
+}) {
+  return (
+    <div className="mt-3 space-y-2">
+      <div className="flex items-center justify-between gap-3">
+        <label
+          htmlFor="simulated-naqi-range"
+          className="text-xs font-semibold text-slate-800 hc-muted"
+        >
+          Simulated Indian NAQI: <span className="font-bold">{simulatedNaqi}</span>
+        </label>
+        <div className="flex gap-1.5">
+          {SIMULATION_PRESETS.map((presetValue) => (
+            <button
+              key={presetValue}
+              type="button"
+              onClick={() => onChangeSimulatedNaqi(presetValue)}
+              className="rounded border border-slate-300 bg-white px-2 py-0.5 text-xs font-medium text-slate-800 hover:bg-slate-100 hc-surface"
+            >
+              {presetValue}
+            </button>
+          ))}
+        </div>
+      </div>
+      <input
+        id="simulated-naqi-range"
+        type="range"
+        min={30}
+        max={600}
+        step={5}
+        value={simulatedNaqi}
+        onChange={(e) => onChangeSimulatedNaqi(Number(e.target.value))}
+        className="w-full accent-teal-700"
+      />
+    </div>
+  );
+}
+
 /** Allow instant severe winter smog simulation (e.g. NAQI 450+) for scenario testing. */
 export function SimulationOverrideCard({
   simulatedNaqi,
   onChangeSimulatedNaqi,
 }: SimulationOverrideCardProps) {
-  const simulationEnabled = simulatedNaqi !== null;
   const isSevereActive = simulatedNaqi !== null && simulatedNaqi >= 450;
 
   return (
@@ -30,7 +72,7 @@ export function SimulationOverrideCard({
         <input
           id="simulate-aqi-toggle"
           type="checkbox"
-          checked={simulationEnabled}
+          checked={simulatedNaqi !== null}
           onChange={(e) =>
             onChangeSimulatedNaqi(e.target.checked ? SEVERE_SMOG_SIMULATION_NAQI : null)
           }
@@ -45,9 +87,7 @@ export function SimulationOverrideCard({
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() =>
-            onChangeSimulatedNaqi(isSevereActive ? null : SEVERE_SMOG_SIMULATION_NAQI)
-          }
+          onClick={() => onChangeSimulatedNaqi(isSevereActive ? null : SEVERE_SMOG_SIMULATION_NAQI)}
           aria-pressed={isSevereActive}
           className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
             isSevereActive
@@ -59,39 +99,11 @@ export function SimulationOverrideCard({
         </button>
       </div>
 
-      {simulationEnabled && (
-        <div className="mt-3 space-y-2">
-          <div className="flex items-center justify-between gap-3">
-            <label
-              htmlFor="simulated-naqi-range"
-              className="text-xs font-semibold text-slate-800 hc-muted"
-            >
-              Simulated Indian NAQI: <span className="font-bold">{simulatedNaqi}</span>
-            </label>
-            <div className="flex gap-1.5">
-              {SIMULATION_PRESETS.map((presetValue) => (
-                <button
-                  key={presetValue}
-                  type="button"
-                  onClick={() => onChangeSimulatedNaqi(presetValue)}
-                  className="rounded border border-slate-300 bg-white px-2 py-0.5 text-xs font-medium text-slate-800 hover:bg-slate-100 hc-surface"
-                >
-                  {presetValue}
-                </button>
-              ))}
-            </div>
-          </div>
-          <input
-            id="simulated-naqi-range"
-            type="range"
-            min={30}
-            max={600}
-            step={5}
-            value={simulatedNaqi}
-            onChange={(e) => onChangeSimulatedNaqi(Number(e.target.value))}
-            className="w-full accent-teal-700"
-          />
-        </div>
+      {simulatedNaqi !== null && (
+        <SimulationRangeControls
+          simulatedNaqi={simulatedNaqi}
+          onChangeSimulatedNaqi={onChangeSimulatedNaqi}
+        />
       )}
     </div>
   );

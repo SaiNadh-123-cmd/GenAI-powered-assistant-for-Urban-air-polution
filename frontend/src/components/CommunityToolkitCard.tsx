@@ -7,6 +7,36 @@ export interface CommunityToolkitCardProps {
   card: CommunityActionCard;
 }
 
+function CopyNoticeButton({
+  copyStatus,
+  onCopy,
+}: {
+  copyStatus: 'idle' | 'copied' | 'failed';
+  onCopy: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onCopy}
+      className="inline-flex items-center gap-1.5 rounded-lg border border-teal-700 bg-white px-3 py-1 text-xs font-semibold text-teal-900 hover:bg-teal-100 hc-surface"
+    >
+      {copyStatus === 'copied' ? (
+        <>
+          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Notice Copied</span>
+        </>
+      ) : (
+        <>
+          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>
+            {copyStatus === 'failed' ? 'Clipboard Blocked — Select Text' : 'Copy RWA Notice'}
+          </span>
+        </>
+      )}
+    </button>
+  );
+}
+
 /** Display RWA carpool, school recess advisory, and copyable dust-suppression notice. */
 export function CommunityToolkitCard({ card }: CommunityToolkitCardProps) {
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -31,25 +61,7 @@ export function CommunityToolkitCard({ card }: CommunityToolkitCardProps) {
             Community / RWA Action Toolkit
           </h3>
         </div>
-        <button
-          type="button"
-          onClick={() => void handleCopyNotice()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-teal-700 bg-white px-3 py-1 text-xs font-semibold text-teal-900 hover:bg-teal-100 hc-surface"
-        >
-          {copyStatus === 'copied' ? (
-            <>
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Notice Copied</span>
-            </>
-          ) : (
-            <>
-              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                {copyStatus === 'failed' ? 'Clipboard Blocked — Select Text' : 'Copy RWA Notice'}
-              </span>
-            </>
-          )}
-        </button>
+        <CopyNoticeButton copyStatus={copyStatus} onCopy={() => void handleCopyNotice()} />
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         <div className="rounded-xl bg-white p-3 text-sm text-slate-800 hc-surface">

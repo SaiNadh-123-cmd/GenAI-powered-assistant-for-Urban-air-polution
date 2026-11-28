@@ -1,0 +1,15 @@
+{
+  "name": "vayumitra",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "npm --prefix frontend run typecheck",
+    "lint": "npm --prefix frontend run lint",
+    "format:check": "npm --prefix frontend run format:check",
+    "format": "npm --prefix frontend run format",
+    "test": "npm --prefix frontend run test",
+    "test:coverage": "npm --prefix frontend run test:coverage",
+    "build": "npm --prefix frontend run build"
+  }
+}

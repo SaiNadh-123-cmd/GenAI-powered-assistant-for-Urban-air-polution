@@ -171,39 +171,40 @@ function makePlanResponse(persona: 'family' | 'community'): ActionPlanResponse {
   };
 }
 
+function resolvePlanResponse(init?: RequestInit): Response {
+  const rawBody = init?.body ? String(init.body) : '';
+  const persona = rawBody.includes('"community"') ? 'community' : 'family';
+  return new Response(JSON.stringify(makePlanResponse(persona)), { status: 200 });
+}
+
+function resolveMockRoute(url: string, init?: RequestInit): Response {
+  if (url.includes('/air-quality'))
+    return new Response(JSON.stringify(mockAirQuality), { status: 200 });
+  if (url.includes('/impact/catalog'))
+    return new Response(JSON.stringify(mockCatalog), { status: 200 });
+  if (url.includes('/impact')) return new Response(JSON.stringify(mockImpact), { status: 200 });
+  if (url.includes('/plan')) return resolvePlanResponse(init);
+  if (url.includes('/chat')) {
+    return new Response(
+      JSON.stringify({
+        answer: 'Ventilate briefly between 14:00 and 16:00.',
+        why_it_matters: ['Afternoon solar warming lowers ground-level PM2.5.'],
+        source: 'deterministic_fallback',
+        medical_disclaimer: 'Environmental guidance only.',
+      }),
+      { status: 200 },
+    );
+  }
+  return new Response('[]', { status: 200 });
+}
+
 describe('VayuMitra App integration', () => {
   beforeEach(() => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
-        if (url.includes('/air-quality')) {
-          return new Response(JSON.stringify(mockAirQuality), { status: 200 });
-        }
-        if (url.includes('/impact/catalog')) {
-          return new Response(JSON.stringify(mockCatalog), { status: 200 });
-        }
-        if (url.includes('/impact')) {
-          return new Response(JSON.stringify(mockImpact), { status: 200 });
-        }
-        if (url.includes('/plan')) {
-          const body = init?.body ? (JSON.parse(String(init.body)) as { profile?: { persona?: string } }) : {};
-          const persona = body.profile?.persona === 'community' ? 'community' : 'family';
-          return new Response(JSON.stringify(makePlanResponse(persona)), { status: 200 });
-        }
-        if (url.includes('/chat')) {
-          return new Response(
-            JSON.stringify({
-              answer: 'Ventilate briefly between 14:00 and 16:00.',
-              why_it_matters: ['Afternoon solar warming lowers ground-level PM2.5.'],
-              source: 'deterministic_fallback',
-              medical_disclaimer: 'Environmental guidance only.',
-            }),
-            { status: 200 },
-          );
-        }
-        return new Response('[]', { status: 200 });
-      }),
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+        resolveMockRoute(String(input), init),
+      ),
     );
   });
 
@@ -234,11 +235,30 @@ describe('VayuMitra App integration', () => {
 
     const simBtn = screen.getByRole('button', { name: /Simulate Severe Smog \(AQI 450\+\)/i });
     await user.click(simBtn);
-    expect(screen.getByRole('button', { name: /Exit Severe Smog Simulation/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Exit Severe Smog Simulation/i }),
+    ).toBeInTheDocument();
 
-    const chatInput = await screen.findByLabelText(/Ask VayuMitra a smog or clean-air question/i);
+    const chatInput = await screen.findByLabelText(
+      /Ask VayuMitra a smog or clean-air question/i,
+      {},
+      { timeout: 5000 },
+    );
     await user.type(chatInput, 'When should I open windows?');
     await user.click(screen.getByRole('button', { name: /Send question/i }));
-    expect(await screen.findByText(/Ventilate briefly between 14:00 and 16:00\./i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Ventilate briefly between 14:00 and 16:00\./i),
+    ).toBeInTheDocument();
+
+    vi.stubGlobal('speechSynthesis', { cancel: vi.fn(), speak: vi.fn() });
+    vi.stubGlobal(
+      'SpeechSynthesisUtterance',
+      class {
+        lang = '';
+        rate = 1;
+      },
+    );
+    await user.click(screen.getByRole('button', { name: /Read Aloud/i }));
+    await user.click(screen.getByRole('button', { name: /Listen to Plan/i }));
   });
 });

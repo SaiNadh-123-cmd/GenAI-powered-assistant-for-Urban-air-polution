@@ -1,5 +1,7 @@
 import { Calculator } from 'lucide-react';
 import type { ImpactActionCatalogItem, ImpactResponse } from '../types';
+import { ImpactChecklist } from './ImpactChecklist';
+import { ImpactControls } from './ImpactControls';
 import { ImpactMethodologyDrawer } from './ImpactMethodologyDrawer';
 import { ImpactMetricsGrid } from './ImpactMetricsGrid';
 
@@ -46,83 +48,18 @@ export function ImpactSimulator({
         </span>
       </div>
 
-      <div className="mb-5 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 sm:grid-cols-2 hc-surface">
-        <div>
-          <label
-            htmlFor="commute-days-input"
-            className="mb-1 block text-xs font-semibold text-slate-800 hc-muted"
-          >
-            Commute days per week: <strong>{commuteDaysPerWeek}</strong>
-          </label>
-          <input
-            id="commute-days-input"
-            type="range"
-            min={1}
-            max={7}
-            value={commuteDaysPerWeek}
-            onChange={(e) => onChangeCommuteDays(Number(e.target.value))}
-            className="w-full accent-teal-700"
-          />
-        </div>
-        <div>
-          <label
-            htmlFor="household-size-input"
-            className="mb-1 block text-xs font-semibold text-slate-800 hc-muted"
-          >
-            Household size: <strong>{householdSize} members</strong>
-          </label>
-          <input
-            id="household-size-input"
-            type="range"
-            min={1}
-            max={12}
-            value={householdSize}
-            onChange={(e) => onChangeHouseholdSize(Number(e.target.value))}
-            className="w-full accent-teal-700"
-          />
-        </div>
-      </div>
-
+      <ImpactControls
+        commuteDaysPerWeek={commuteDaysPerWeek}
+        onChangeCommuteDays={onChangeCommuteDays}
+        householdSize={householdSize}
+        onChangeHouseholdSize={onChangeHouseholdSize}
+      />
       <ImpactMetricsGrid impact={impact} isCalculating={isCalculating} />
-
-      <fieldset>
-        <legend className="mb-2.5 text-sm font-semibold text-slate-900 hc-muted">
-          Toggle Recommended Clean-Air Actions
-        </legend>
-        <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
-          {catalog.map((actionItem) => {
-            const checked = selectedActionIds.includes(actionItem.id);
-            const checkboxId = `impact-action-${actionItem.id}`;
-            return (
-              <div
-                key={actionItem.id}
-                className={`flex items-start gap-2.5 rounded-xl border p-3 transition-colors ${
-                  checked
-                    ? 'border-teal-700 bg-teal-50'
-                    : 'border-slate-200 bg-white hover:bg-slate-50 hc-surface'
-                }`}
-              >
-                <input
-                  id={checkboxId}
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => onToggleAction(actionItem.id)}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-400 text-teal-700"
-                />
-                <label htmlFor={checkboxId} className="min-w-0 cursor-pointer">
-                  <span className="block text-sm font-semibold text-slate-900 hc-muted">
-                    {actionItem.title}
-                  </span>
-                  <span className="mt-0.5 block text-xs text-slate-600 hc-muted">
-                    {actionItem.description}
-                  </span>
-                </label>
-              </div>
-            );
-          })}
-        </div>
-      </fieldset>
-
+      <ImpactChecklist
+        catalog={catalog}
+        selectedActionIds={selectedActionIds}
+        onToggleAction={onToggleAction}
+      />
       <ImpactMethodologyDrawer impact={impact} />
     </section>
   );
