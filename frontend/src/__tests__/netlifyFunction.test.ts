@@ -1,15 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  calculateDirectImpact,
-  calculateIndianNaqi,
-  handler,
-  resetInternalStateForTests,
-  validateSafeInput,
-} from '../../../netlify/functions/api.mjs';
+import { handler } from '../../../netlify/functions/api.mjs';
+import { calculateDirectImpact } from '../../../netlify/shared/impactCalculator.mjs';
+import { calculateIndianNaqi } from '../../../netlify/shared/naqiEngine.mjs';
+import { resetAllServerlessState } from '../../../netlify/shared/router.mjs';
+import { validateSafeInput } from '../../../netlify/shared/security.mjs';
 
 describe('Netlify serverless API function parity', () => {
   beforeEach(() => {
-    resetInternalStateForTests();
+    resetAllServerlessState();
     vi.stubEnv('GEMINI_API_KEY', '');
   });
 

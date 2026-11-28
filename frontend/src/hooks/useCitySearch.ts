@@ -1,8 +1,19 @@
 import { useEffect, useState } from 'react';
 import { searchCities } from '../services/api';
 import type { CitySearchResult } from '../types';
+import { CITY_SEARCH_DEBOUNCE_MS } from '../utils/constants';
 
-export function useCitySearch(query: string) {
+/** Return contract for debounced city geocoding search. */
+export interface UseCitySearchReturn {
+  results: CitySearchResult[];
+  isSearching: boolean;
+  clearResults: () => void;
+}
+
+/**
+ * Search matching cities via Open-Meteo Geocoding with 350ms debounce and AbortController.
+ */
+export function useCitySearch(query: string): UseCitySearchReturn {
   const [results, setResults] = useState<CitySearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
 
@@ -11,7 +22,7 @@ export function useCitySearch(query: string) {
     if (trimmed.length < 2) {
       setResults([]);
       setIsSearching(false);
-      return;
+      return undefined;
     }
 
     const controller = new AbortController();
@@ -27,7 +38,7 @@ export function useCitySearch(query: string) {
       } finally {
         setIsSearching(false);
       }
-    }, 350);
+    }, CITY_SEARCH_DEBOUNCE_MS);
 
     return () => {
       window.clearTimeout(timer);

@@ -1,15 +1,12 @@
-import { MapPin, RefreshCw, Search, Sliders } from 'lucide-react';
+import { MapPin, RefreshCw, Search } from 'lucide-react';
 import { useState } from 'react';
 import { useCitySearch } from '../hooks/useCitySearch';
-import type { CitySearchResult } from '../types';
+import type { CitySearchResult, SelectedLocation } from '../types';
+import { QUICK_CITIES } from '../utils/constants';
+import { SimulationOverrideCard } from './SimulationOverrideCard';
 
-interface SelectedLocation {
-  name: string;
-  latitude: number;
-  longitude: number;
-}
-
-interface LocationIntakeProps {
+/** Props for the location search and smog scenario intake panel. */
+export interface LocationIntakeProps {
   location: SelectedLocation;
   onSelectLocation: (loc: SelectedLocation) => void;
   simulatedNaqi: number | null;
@@ -18,14 +15,7 @@ interface LocationIntakeProps {
   isLoading: boolean;
 }
 
-const QUICK_CITIES: SelectedLocation[] = [
-  { name: 'New Delhi, Delhi', latitude: 28.6139, longitude: 77.209 },
-  { name: 'Gurugram, Haryana', latitude: 28.4595, longitude: 77.0266 },
-  { name: 'Noida, Uttar Pradesh', latitude: 28.5355, longitude: 77.391 },
-  { name: 'Mumbai, Maharashtra', latitude: 19.076, longitude: 72.8777 },
-  { name: 'Bengaluru, Karnataka', latitude: 12.9716, longitude: 77.5946 },
-];
-
+/** Render Open-Meteo city search, Indian quick-picks, and severe smog simulation controls. */
 export function LocationIntake({
   location,
   onSelectLocation,
@@ -36,9 +26,8 @@ export function LocationIntake({
 }: LocationIntakeProps) {
   const [searchText, setSearchText] = useState('');
   const { results, isSearching, clearResults } = useCitySearch(searchText);
-  const simulationEnabled = simulatedNaqi !== null;
 
-  const handlePickCity = (city: CitySearchResult) => {
+  const handlePickCity = (city: CitySearchResult): void => {
     const label = city.admin1 ? `${city.name}, ${city.admin1}` : `${city.name}, ${city.country}`;
     onSelectLocation({
       name: label,
@@ -156,82 +145,10 @@ export function LocationIntake({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 hc-surface">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Sliders className="h-4 w-4 text-teal-700" aria-hidden="true" />
-              <label
-                htmlFor="simulate-aqi-toggle"
-                className="text-sm font-semibold text-slate-900 hc-muted"
-              >
-                Manual Severe Smog Simulation Override
-              </label>
-            </div>
-            <input
-              id="simulate-aqi-toggle"
-              type="checkbox"
-              checked={simulationEnabled}
-              onChange={(e) => onChangeSimulatedNaqi(e.target.checked ? 455 : null)}
-              className="h-4 w-4 rounded border-slate-400 text-teal-700"
-            />
-          </div>
-
-          <p className="mt-1 text-xs text-slate-600 hc-muted">
-            Test winter smog emergencies (e.g. Delhi NCR NAQI 450+) without waiting for a live spike.
-          </p>
-
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onChangeSimulatedNaqi(simulatedNaqi !== null && simulatedNaqi >= 450 ? null : 455)}
-              aria-pressed={simulatedNaqi !== null && simulatedNaqi >= 450}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                simulatedNaqi !== null && simulatedNaqi >= 450
-                  ? 'border-rose-800 bg-rose-900 text-white'
-                  : 'border-rose-300 bg-white text-rose-900 hover:bg-rose-50 hc-surface'
-              }`}
-            >
-              {simulatedNaqi !== null && simulatedNaqi >= 450
-                ? 'Exit Severe Smog Simulation'
-                : 'Simulate Severe Smog (AQI 450+)'}
-            </button>
-          </div>
-
-          {simulationEnabled && (
-            <div className="mt-3 space-y-2">
-              <div className="flex items-center justify-between gap-3">
-                <label
-                  htmlFor="simulated-naqi-range"
-                  className="text-xs font-semibold text-slate-800 hc-muted"
-                >
-                  Simulated Indian NAQI: <span className="font-bold">{simulatedNaqi}</span>
-                </label>
-                <div className="flex gap-1.5">
-                  {[260, 380, 455].map((presetVal) => (
-                    <button
-                      key={presetVal}
-                      type="button"
-                      onClick={() => onChangeSimulatedNaqi(presetVal)}
-                      className="rounded border border-slate-300 bg-white px-2 py-0.5 text-xs font-medium text-slate-800 hover:bg-slate-100 hc-surface"
-                    >
-                      {presetVal}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <input
-                id="simulated-naqi-range"
-                type="range"
-                min={30}
-                max={600}
-                step={5}
-                value={simulatedNaqi}
-                onChange={(e) => onChangeSimulatedNaqi(Number(e.target.value))}
-                className="w-full accent-teal-700"
-              />
-            </div>
-          )}
-        </div>
+        <SimulationOverrideCard
+          simulatedNaqi={simulatedNaqi}
+          onChangeSimulatedNaqi={onChangeSimulatedNaqi}
+        />
       </div>
     </section>
   );

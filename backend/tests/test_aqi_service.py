@@ -191,3 +191,26 @@ def test_ttl_lru_cache_eviction_and_expiry() -> None:
     cache.clear()
     assert cache.size() == 0
 
+
+def test_safe_window_handles_empty_and_single_reading() -> None:
+    """Detect safe window cleanly on empty or 1-hour telemetry edge cases."""
+    empty_sw, empty_ip = detect_safe_window_and_inversion([])
+    assert empty_sw.start_time == "14:00"
+    assert empty_ip.peak_time == "07:00"
+
+    single = HourlyAQIReading(
+        time="2026-11-28T13:00",
+        pm2_5=45.0,
+        pm10=70.0,
+        nitrogen_dioxide=30.0,
+        ozone=40.0,
+        carbon_monoxide_ug=600.0,
+        us_aqi=124,
+        naqi=75,
+        naqi_category=NAQICategory.SATISFACTORY,
+    )
+    one_sw, one_ip = detect_safe_window_and_inversion([single])
+    assert one_sw.avg_pm2_5 == 45.0
+    assert one_ip.peak_naqi == 75
+
+

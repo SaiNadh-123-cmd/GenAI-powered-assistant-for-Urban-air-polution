@@ -161,14 +161,23 @@ async def ask_smog_assistant(payload: ChatRequest) -> ChatResponse:
     )
 
 
-def rate_limit_exception_handler(_request: Request, exc: HTTPException) -> JSONResponse:
+def rate_limit_exception_handler(_request: Request, exc: Exception) -> JSONResponse:
     """Ensure HTTPException preserves Retry-After and uses safe JSON error envelope."""
+    if isinstance(exc, HTTPException):
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "error": "request_rejected",
+                "detail": str(exc.detail),
+                "code": f"HTTP_{exc.status_code}",
+            },
+            headers=exc.headers,
+        )
     return JSONResponse(
-        status_code=exc.status_code,
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={
-            "error": "request_rejected",
-            "detail": str(exc.detail),
-            "code": f"HTTP_{exc.status_code}",
+            "error": "internal_error",
+            "detail": "An unexpected server error occurred.",
+            "code": "INTERNAL_SERVER_ERROR",
         },
-        headers=exc.headers,
     )

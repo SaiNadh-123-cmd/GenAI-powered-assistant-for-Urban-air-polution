@@ -1,7 +1,10 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { App } from '../App';
+import { ActionPlanPanel } from '../components/ActionPlanPanel';
+import { SmogDashboard } from '../components/SmogDashboard';
 
 describe('WCAG 2.1 AA Automated Accessibility Audit', () => {
   beforeEach(() => {
@@ -225,7 +228,8 @@ describe('WCAG 2.1 AA Automated Accessibility Audit', () => {
     vi.unstubAllGlobals();
   });
 
-  it('has zero WCAG 2.1 AA axe accessibility violations across full dashboard', async () => {
+  it('has zero WCAG 2.1 AA axe accessibility violations across full dashboard and expanded drawer', async () => {
+    const user = userEvent.setup();
     const { container } = render(<App />);
 
     expect(await screen.findByText('[VERY POOR · 312]')).toBeInTheDocument();
@@ -237,6 +241,26 @@ describe('WCAG 2.1 AA Automated Accessibility Audit', () => {
       await screen.findByText(/5\. Grounded Smog Q&A Assistant/i),
     ).toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: /How this is calculated/i }));
+    expect(screen.getByText(/Core Equations/i)).toBeInTheDocument();
+
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
+  });
+
+  it('has zero WCAG 2.1 AA violations in error alert states', async () => {
+    const { container } = render(
+      <main>
+        <SmogDashboard airQuality={null} isLoading={false} error="Upstream timeout" />
+        <ActionPlanPanel
+          planResponse={null}
+          isLoading={false}
+          error="Plan service unavailable"
+          onReadPlan={vi.fn()}
+          speechSupported={false}
+        />
+      </main>,
+    );
     const results = await axe(container);
     expect(results).toHaveNoViolations();
   });

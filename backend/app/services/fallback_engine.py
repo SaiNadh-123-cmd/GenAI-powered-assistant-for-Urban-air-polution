@@ -1,5 +1,6 @@
 """Deterministic expert fallback engine when Gemini API key is missing or unavailable."""
 
+from app.core.security import get_medical_disclaimer
 from app.models.schemas import (
     ActionPlanContent,
     AirQualityResponse,
@@ -19,18 +20,22 @@ from app.models.schemas import (
 
 
 def _format_hour_range(start: str, end: str) -> str:
-    """Extract clean HH:MM - HH:MM display from ISO timestamps."""
-    s = start.split("T", 1)[1][:5] if "T" in start else start[:5]
-    e = end.split("T", 1)[1][:5] if "T" in end else end[:5]
-    return f"{s}–{e}"
+    """Extract clean HH:MM-HH:MM display from ISO timestamps."""
+    start_hhmm = start.split("T", 1)[1][:5] if "T" in start else start[:5]
+    end_hhmm = end.split("T", 1)[1][:5] if "T" in end else end[:5]
+    return f"{start_hhmm}-{end_hhmm}"
 
 
-def _select_iaq_hacks(profile: UserProfile) -> list[IAQHack]:
-    """Return IAQ hacks strictly constrained to the user's budget tier."""
-    hinglish = profile.language == LanguagePreference.HINGLISH
-    simple = profile.language == LanguagePreference.SIMPLE_PLAIN
+def _extract_peak_hhmm(peak_time: str) -> str:
+    """Extract HH:MM from inversion peak timestamp."""
+    return peak_time.split("T", 1)[1][:5] if "T" in peak_time else peak_time
 
-    zero_hacks = [
+
+def _zero_cost_hacks(language: LanguagePreference) -> list[IAQHack]:
+    """Build zero-cost IAQ hacks localized to the requested reading level."""
+    hinglish = language == LanguagePreference.HINGLISH
+    simple = language == LanguagePreference.SIMPLE_PLAIN
+    return [
         IAQHack(
             title=(
                 "Geela Pocha aur Darwaze Seal Karna"
@@ -87,68 +92,74 @@ def _select_iaq_hacks(profile: UserProfile) -> list[IAQHack]:
         ),
     ]
 
+
+def _select_iaq_hacks(profile: UserProfile) -> list[IAQHack]:
+    """Return IAQ hacks strictly constrained to the user's budget tier."""
+    zero_hacks = _zero_cost_hacks(profile.language)
     if profile.budget_tier == BudgetTier.ZERO_COST:
         return zero_hacks
 
-    low_cost_hacks = [
-        IAQHack(
-            title=(
-                "DIY Corsi-Rosenthal Box Purifier (<₹2,000)"
-                if not hinglish
-                else "DIY Box-Fan Filter (<₹2,000)"
-            ),
-            description=(
-                "12-inch box fan ke peeche MERV-13 pleated filter tape karein aur sone wale kamre "
-                "ko band rakh kar chalayein."
-                if hinglish
-                else (
-                    "Tape a MERV-13 air filter onto a basic box fan and run it inside a closed "
-                    "bedroom."
-                    if simple
-                    else (
-                        "Attach a MERV-13 pleated furnace filter to a standard box fan using duct "
-                        "tape to build a high-CADR bedroom cleaner under ₹2,000."
-                    )
-                )
-            ),
-            estimated_cost_inr="₹1,400–₹1,900",
-            budget_tier=BudgetTier.LOW_COST,
-            why_it_works=(
-                "MERV-13 media captures >85% of fine PM2.5 particulates at high airflow, cutting "
-                "closed-room concentrations by ~45%."
-            ),
-        ),
-        IAQHack(
-            title="Foam Weather-Strip Tape + N95 Commute Kit",
-            description=(
-                "Install adhesive EPDM foam tape on sliding balcony tracks and keep well-fitted "
-                "N95/KN95 masks near the main door."
-                if not hinglish
-                else (
-                    "Balcony sliding doors par EPDM foam tape lagayein aur main door par "
-                    "N95 mask rakhein."
-                )
-            ),
-            estimated_cost_inr="₹450–₹900",
-            budget_tier=BudgetTier.LOW_COST,
-            why_it_works=(
-                "EPDM sealing closes 2–5 mm balcony gaps common in urban apartments, lowering "
-                "nocturnal smog leakage."
-            ),
-        ),
-    ]
+    hinglish = profile.language == LanguagePreference.HINGLISH
+    simple = profile.language == LanguagePreference.SIMPLE_PLAIN
 
     if profile.budget_tier == BudgetTier.LOW_COST:
+        low_cost_hacks = [
+            IAQHack(
+                title=(
+                    "DIY Box-Fan Filter (<₹2,000)"
+                    if hinglish
+                    else "DIY Corsi-Rosenthal Box Purifier (<₹2,000)"
+                ),
+                description=(
+                    "12-inch box fan ke peeche MERV-13 pleated filter tape karein aur sone wale "
+                    "kamre ko band rakh kar chalayein."
+                    if hinglish
+                    else (
+                        "Tape a MERV-13 air filter onto a basic box fan and run it inside a closed "
+                        "bedroom."
+                        if simple
+                        else (
+                            "Attach a MERV-13 pleated furnace filter to a standard box fan using "
+                            "duct tape to build a high-CADR bedroom cleaner under ₹2,000."
+                        )
+                    )
+                ),
+                estimated_cost_inr="₹1,400-₹1,900",
+                budget_tier=BudgetTier.LOW_COST,
+                why_it_works=(
+                    "MERV-13 media captures >85% of fine PM2.5 particulates at high airflow, "
+                    "cutting closed-room concentrations by ~45%."
+                ),
+            ),
+            IAQHack(
+                title="Foam Weather-Strip Tape + N95 Commute Kit",
+                description=(
+                    "Balcony sliding doors par EPDM foam tape lagayein aur main door par "
+                    "N95 mask rakhein."
+                    if hinglish
+                    else (
+                        "Install adhesive EPDM foam tape on sliding balcony tracks and keep "
+                        "well-fitted N95/KN95 masks near the main door."
+                    )
+                ),
+                estimated_cost_inr="₹450-₹900",
+                budget_tier=BudgetTier.LOW_COST,
+                why_it_works=(
+                    "EPDM sealing closes 2-5 mm balcony gaps common in urban apartments, lowering "
+                    "nocturnal smog leakage."
+                ),
+            ),
+        ]
         return [zero_hacks[0], *low_cost_hacks]
 
-    purifier_hacks = [
+    return [
         IAQHack(
             title="True HEPA H13 Purifier (Auto / Night CADR Sizing)",
             description=(
                 "Run your True HEPA H13 purifier continuously in the closed primary bedroom at "
                 "medium/auto speed, keeping CADR matched to room area (~4+ air changes/hour)."
             ),
-            estimated_cost_inr="Purifier owned (₹800–₹1,500/filter)",
+            estimated_cost_inr="Purifier owned (₹800-₹1,500/filter)",
             budget_tier=BudgetTier.PURIFIER_ENABLED,
             why_it_works=(
                 "True HEPA H13 captures 99.95% of 0.3 µm particles per pass; keeping doors closed "
@@ -168,40 +179,33 @@ def _select_iaq_hacks(profile: UserProfile) -> list[IAQHack]:
                 "during severe winter episodes."
             ),
         ),
+        zero_hacks[0],
     ]
-    return [purifier_hacks[0], purifier_hacks[1], zero_hacks[0]]
 
 
 def _select_sustainable_alternatives(profile: UserProfile) -> list[SustainableAlternative]:
     """Generate practical, habit-tailored emission swaps."""
-    swaps: list[SustainableAlternative] = []
-
-    if profile.commute_mode == CommuteMode.PETROL_CAR:
-        swaps.append(
-            SustainableAlternative(
-                habit_area="Daily Commute",
-                current_habit="Solo petrol car commute",
-                recommended_swap=(
-                    "Shift 3–5 days/week to Metro/EV bus or start a 3-person neighbourhood carpool"
-                ),
-                impact_note="Cuts ~9.5 to 14.2 kg CO₂/week and reduces morning kerbside NO₂.",
-            )
-        )
-    elif profile.commute_mode == CommuteMode.TWO_WHEELER:
-        swaps.append(
-            SustainableAlternative(
-                habit_area="Daily Commute",
-                current_habit="Open-air two-wheeler ride in peak smog",
-                recommended_swap=(
-                    "Switch peak-smog days to Metro/AC bus or wear a tight-seal N95 under helmet"
-                ),
-                impact_note=(
-                    "Avoids direct tailpipe PM2.5 inhalation (3–5x lower dose inside Metro)."
-                ),
-            )
-        )
-    else:
-        swaps.append(
+    commute_swaps: dict[CommuteMode, SustainableAlternative] = {
+        CommuteMode.PETROL_CAR: SustainableAlternative(
+            habit_area="Daily Commute",
+            current_habit="Solo petrol car commute",
+            recommended_swap=(
+                "Shift 3-5 days/week to Metro/EV bus or start a 3-person neighbourhood carpool"
+            ),
+            impact_note="Cuts ~9.5 to 14.2 kg CO₂/week and reduces morning kerbside NO₂.",
+        ),
+        CommuteMode.TWO_WHEELER: SustainableAlternative(
+            habit_area="Daily Commute",
+            current_habit="Open-air two-wheeler ride in peak smog",
+            recommended_swap=(
+                "Switch peak-smog days to Metro/AC bus or wear a tight-seal N95 under helmet"
+            ),
+            impact_note="Avoids direct tailpipe PM2.5 inhalation (3-5x lower dose inside Metro).",
+        ),
+    }
+    swaps: list[SustainableAlternative] = [
+        commute_swaps.get(
+            profile.commute_mode,
             SustainableAlternative(
                 habit_area="Low-Carbon Mobility",
                 current_habit=f"Current mode: {profile.commute_mode.value.replace('_', ' ')}",
@@ -209,12 +213,10 @@ def _select_sustainable_alternatives(profile: UserProfile) -> list[SustainableAl
                     "Batch local errands into a single afternoon trip during the 2-hr safe window"
                 ),
                 impact_note=(
-                    "Eliminates cold-start engine emissions and cuts outdoor peak exposure."
+                    "Eliminates cold-start engine emissions and cuts outdoor exposure."
                 ),
-            )
-        )
-
-    swaps.append(
+            ),
+        ),
         SustainableAlternative(
             habit_area="Household Habits & Waste",
             current_habit="Dry sweeping, indoor incense/coils, or mixed waste disposal",
@@ -223,8 +225,8 @@ def _select_sustainable_alternatives(profile: UserProfile) -> list[SustainableAl
                 "waste segregation so dry leaves aren't burned"
             ),
             impact_note="Prevents indoor particulate spikes and local open-burning plumes.",
-        )
-    )
+        ),
+    ]
 
     if profile.home_type == HomeType.INDEPENDENT_HOUSE:
         swaps.append(
@@ -252,10 +254,12 @@ def _select_sustainable_alternatives(profile: UserProfile) -> list[SustainableAl
 def _select_recommended_action_ids(profile: UserProfile) -> list[str]:
     """Choose default Simulator action IDs aligned with profile constraints."""
     ids = ["wet_mopping_draft_seal", "safe_window_ventilation", "kitchen_exhaust_no_incense"]
-    if profile.budget_tier == BudgetTier.LOW_COST:
-        ids.append("diy_corsi_rosenthal")
-    elif profile.budget_tier == BudgetTier.PURIFIER_ENABLED:
-        ids.append("hepa_purifier_auto")
+    budget_map = {
+        BudgetTier.LOW_COST: "diy_corsi_rosenthal",
+        BudgetTier.PURIFIER_ENABLED: "hepa_purifier_auto",
+    }
+    if profile.budget_tier in budget_map:
+        ids.append(budget_map[profile.budget_tier])
 
     if profile.commute_mode in {CommuteMode.PETROL_CAR, CommuteMode.TWO_WHEELER}:
         ids.append("shift_to_metro_bus")
@@ -267,100 +271,68 @@ def _select_recommended_action_ids(profile: UserProfile) -> list[str]:
     return ids
 
 
-def generate_fallback_plan(
+def _build_plan_summary(
     profile: UserProfile,
     air_quality: AirQualityResponse,
-) -> ActionPlanContent:
-    """Build a complete, grounded, deterministic action plan."""
-    safe_range = _format_hour_range(
-        air_quality.safe_window.start_time, air_quality.safe_window.end_time
-    )
-    peak_time = (
-        air_quality.inversion_peak.peak_time.split("T", 1)[1][:5]
-        if "T" in air_quality.inversion_peak.peak_time
-        else air_quality.inversion_peak.peak_time
-    )
-    severe_or_poor = air_quality.current_category in {
-        NAQICategory.POOR,
-        NAQICategory.VERY_POOR,
-        NAQICategory.SEVERE,
-    }
-    has_vulnerable = bool(profile.vulnerable_members)
-
+    safe_range: str,
+    peak_time: str,
+) -> str:
+    """Create localized executive summary for the clean-air plan."""
     if profile.language == LanguagePreference.HINGLISH:
-        summary = (
+        return (
             f"{air_quality.location_name} mein abhi NAQI {air_quality.current_naqi} "
             f"({air_quality.current_category.value}) hai aur PM2.5 "
             f"{air_quality.current_pollutants.pm2_5} µg/m³ hai. Sabse safe 2-ghante ki "
             f"window {safe_range} hai; baaki samay khidkiyan band rakhein aur indoor "
             "exposure kam karein."
         )
-    elif profile.language == LanguagePreference.SIMPLE_PLAIN:
-        summary = (
+    if profile.language == LanguagePreference.SIMPLE_PLAIN:
+        return (
             f"Air quality in {air_quality.location_name} is {air_quality.current_category.value} "
             f"(NAQI {air_quality.current_naqi}). Stay indoors during peak smog around {peak_time}, "
             f"and open windows briefly only between {safe_range}."
         )
-    else:
-        vuln_note = (
-            " With vulnerable household members present, keep outdoor exertion indoors."
-            if has_vulnerable and severe_or_poor
-            else ""
-        )
-        summary = (
-            f"{air_quality.location_name} is currently at NAQI {air_quality.current_naqi} "
-            f"({air_quality.current_category.value}; PM2.5 {air_quality.current_pollutants.pm2_5} "
-            f"µg/m³). Thermal inversion peaks near {peak_time}, while the safest 2-hour window "
-            f"is {safe_range}.{vuln_note}"
-        )
-
-    morning_action = (
-        f"Keep all windows sealed around {peak_time} inversion peak. Shift morning walks indoors; "
-        f"if commuting via {profile.commute_mode.value.replace('_', ' ')}, wear a snug N95 mask."
-        if profile.language != LanguagePreference.HINGLISH
-        else (
-            f"Subah {peak_time} ke inversion peak par khidkiyan band rakhein. Morning walk ghar ke "
-            "andar karein aur commute par N95 mask pehnein."
-        )
+    elevated = air_quality.current_category in {
+        NAQICategory.POOR,
+        NAQICategory.VERY_POOR,
+        NAQICategory.SEVERE,
+    }
+    vuln_note = (
+        " With vulnerable household members present, keep outdoor exertion indoors."
+        if profile.vulnerable_members and elevated
+        else ""
+    )
+    return (
+        f"{air_quality.location_name} is currently at NAQI {air_quality.current_naqi} "
+        f"({air_quality.current_category.value}; PM2.5 {air_quality.current_pollutants.pm2_5} "
+        f"µg/m³). Thermal inversion peaks near {peak_time}, while the safest 2-hour window "
+        f"is {safe_range}.{vuln_note}"
     )
 
-    afternoon_action = (
-        f"Open opposite windows for 15–20 minutes during {safe_range} "
-        f"(forecast PM2.5 ~{air_quality.safe_window.avg_pm2_5} µg/m³) to flush indoor CO₂, then "
-        "do a quick wet mop."
-        if profile.language != LanguagePreference.HINGLISH
-        else (
-            f"{safe_range} ke safe window mein 15–20 minute cross-ventilation karein (PM2.5 "
-            f"~{air_quality.safe_window.avg_pm2_5} µg/m³), phir geela pocha lagayein."
-        )
-    )
 
-    evening_action = (
-        "Close windows before 17:30 as boundary-layer cooling starts. Run kitchen exhaust during "
-        "cooking and activate filtration in living spaces."
-        if profile.language != LanguagePreference.HINGLISH
-        else (
-            "Shaam 17:30 se pehle khidkiyan band kar dein. Khana banate samay exhaust chalayein "
-            "aur filtration on karein."
-        )
-    )
-
-    night_action = (
-        "Seal bedroom door gaps with a draft stopper, avoid all indoor incense/coils, and run "
-        "your bedroom purifier/DIY box fan on steady low-medium speed overnight."
-        if profile.language != LanguagePreference.HINGLISH
-        else (
-            "Raat ko bedroom ke darwaze ka gap seal karein, agarbatti/coil na jalayein, aur "
-            "purifier ya DIY box-fan chalakar soyein."
-        )
-    )
-
-    daily_routine = [
+def _build_daily_routine(
+    profile: UserProfile,
+    air_quality: AirQualityResponse,
+    safe_range: str,
+    peak_time: str,
+) -> list[RoutineBlock]:
+    """Generate the 4 time-blocked routine cards."""
+    hinglish = profile.language == LanguagePreference.HINGLISH
+    commute_label = profile.commute_mode.value.replace("_", " ")
+    return [
         RoutineBlock(
             period="Morning",
-            time_window=f"06:00–10:30 (Peak ~{peak_time})",
+            time_window=f"06:00-10:30 (Peak ~{peak_time})",
             title="Lock Out Thermal Inversion Smog",
-            action=morning_action,
+            action=(
+                f"Subah {peak_time} ke inversion peak par khidkiyan band rakhein. Morning walk "
+                "ghar ke andar karein aur commute par N95 mask pehnein."
+                if hinglish
+                else (
+                    f"Keep all windows sealed around {peak_time} inversion peak. Shift morning "
+                    f"walks indoors; if commuting via {commute_label}, wear a snug N95 mask."
+                )
+            ),
             why_it_helps=(
                 "Cold morning air traps overnight emissions near ground level; sealing indoors "
                 "avoids breathing the highest PM2.5 spike of the day."
@@ -370,7 +342,16 @@ def generate_fallback_plan(
             period="Afternoon",
             time_window=safe_range,
             title="Safest 2-Hour Ventilation Window",
-            action=afternoon_action,
+            action=(
+                f"{safe_range} ke safe window mein 15-20 minute cross-ventilation karein (PM2.5 "
+                f"~{air_quality.safe_window.avg_pm2_5} µg/m³), phir geela pocha lagayein."
+                if hinglish
+                else (
+                    f"Open opposite windows for 15-20 minutes during {safe_range} (PM2.5 "
+                    f"~{air_quality.safe_window.avg_pm2_5} µg/m³) to flush indoor CO2, then "
+                    "do a quick wet mop."
+                )
+            ),
             why_it_helps=(
                 "Solar warming lifts the boundary layer in this 2-hour slot, dispersing smog so "
                 "you can refresh stale indoor CO₂ with minimal particulate ingress."
@@ -378,9 +359,17 @@ def generate_fallback_plan(
         ),
         RoutineBlock(
             period="Evening",
-            time_window="17:30–21:00",
+            time_window="17:30-21:00",
             title="Pre-Inversion Seal & Clean Cooking",
-            action=evening_action,
+            action=(
+                "Shaam 17:30 se pehle khidkiyan band kar dein. Khana banate samay exhaust "
+                "chalayein aur filtration on karein."
+                if hinglish
+                else (
+                    "Close windows before 17:30 as boundary-layer cooling starts. Run kitchen "
+                    "exhaust during cooking and activate filtration in living spaces."
+                )
+            ),
             why_it_helps=(
                 "Evening rush-hour emissions coincide with sunset cooling; sealing early and "
                 "venting cooking smoke cuts combined exposure."
@@ -388,22 +377,41 @@ def generate_fallback_plan(
         ),
         RoutineBlock(
             period="Night",
-            time_window="21:00–06:00",
+            time_window="21:00-06:00",
             title="Clean-Air Sleep Sanctuary",
-            action=night_action,
+            action=(
+                "Raat ko bedroom ke darwaze ka gap seal karein, agarbatti/coil na jalayein, aur "
+                "purifier ya DIY box-fan chalakar soyein."
+                if hinglish
+                else (
+                    "Seal bedroom door gaps with a draft stopper, skip indoor incense/coils, "
+                    "and run your bedroom purifier/DIY box fan on steady low speed overnight."
+                )
+            ),
             why_it_helps=(
-                "Humans spend 7–8 hours sleeping; keeping a single bedroom sealed and filtered "
+                "Humans spend 7-8 hours sleeping; keeping a single bedroom sealed and filtered "
                 "cuts total 24-hour inhaled PM2.5 dose dramatically."
             ),
         ),
     ]
+
+
+def generate_fallback_plan(
+    profile: UserProfile,
+    air_quality: AirQualityResponse,
+) -> ActionPlanContent:
+    """Build a complete, grounded, deterministic action plan."""
+    safe_range = _format_hour_range(
+        air_quality.safe_window.start_time, air_quality.safe_window.end_time
+    )
+    peak_time = _extract_peak_hhmm(air_quality.inversion_peak.peak_time)
 
     community_card: CommunityActionCard | None = None
     if profile.persona == PersonaType.COMMUNITY:
         community_card = CommunityActionCard(
             carpool_plan=(
                 f"Organize a 3-family school/office carpool WhatsApp group for "
-                f"{air_quality.location_name} blocks departing 07:45–08:30, cutting solo "
+                f"{air_quality.location_name} blocks departing 07:45-08:30, cutting solo "
                 "morning vehicles by up to 66%."
             ),
             school_recess_advisory=(
@@ -421,8 +429,8 @@ def generate_fallback_plan(
         )
 
     return ActionPlanContent(
-        summary=summary,
-        daily_routine=daily_routine,
+        summary=_build_plan_summary(profile, air_quality, safe_range, peak_time),
+        daily_routine=_build_daily_routine(profile, air_quality, safe_range, peak_time),
         iaq_hacks=_select_iaq_hacks(profile),
         sustainable_alternatives=_select_sustainable_alternatives(profile),
         community_action_card=community_card,
@@ -439,48 +447,40 @@ def generate_fallback_chat_reply(
     safe_range = _format_hour_range(
         air_quality.safe_window.start_time, air_quality.safe_window.end_time
     )
-    peak_time = (
-        air_quality.inversion_peak.peak_time.split("T", 1)[1][:5]
-        if "T" in air_quality.inversion_peak.peak_time
-        else air_quality.inversion_peak.peak_time
-    )
+    peak_time = _extract_peak_hhmm(air_quality.inversion_peak.peak_time)
     q_lower = question.lower()
+    budget_label = profile.budget_tier.value.replace("_", " ")
 
-    if any(
-        word in q_lower for word in ("window", "ventilat", "walk", "exercise", "outside", "park")
-    ):
+    if any(w in q_lower for w in ("window", "ventilat", "walk", "exercise", "outside", "park")):
         answer = (
             f"In {air_quality.location_name}, current NAQI is {air_quality.current_naqi} "
             f"({air_quality.current_category.value}, PM2.5 "
-            f"{air_quality.current_pollutants.pm2_5} µg/m³). "
-            f"Avoid outdoor exercise near the {peak_time} inversion peak. Your lowest-pollution "
-            f"2-hour window is {safe_range} "
-            f"(avg PM2.5 {air_quality.safe_window.avg_pm2_5} µg/m³) — "
-            "use that slot only for brief cross-ventilation or essential errands."
+            f"{air_quality.current_pollutants.pm2_5} µg/m³). Avoid outdoor exercise near the "
+            f"{peak_time} inversion peak. Your lowest-pollution 2-hour window is {safe_range} "
+            f"(avg PM2.5 {air_quality.safe_window.avg_pm2_5} µg/m³) — use that slot only for "
+            "brief cross-ventilation or essential errands."
         )
         why_list = [
             "Afternoon solar heating deepens the mixing layer, diluting ground-level PM2.5.",
-            "Vigorous outdoor exercise increases breathing rate 5–10x, multiplying inhaled dose.",
+            "Vigorous outdoor exercise increases breathing rate 5-10x, multiplying inhaled dose.",
         ]
-    elif any(
-        word in q_lower for word in ("mask", "n95", "purifier", "diy", "corsi", "filter", "indoor")
-    ):
+    elif any(w in q_lower for w in ("mask", "n95", "purifier", "diy", "corsi", "filter", "indoor")):
         answer = (
             f"With outdoor PM2.5 at {air_quality.current_pollutants.pm2_5} µg/m³ in "
             f"{air_quality.location_name}, indoor filtration and tight sealing are essential. "
-            f"For your '{profile.budget_tier.value.replace('_', ' ')}' budget, combine wet "
-            "mopping, draft sealing, and a DIY MERV-13 Corsi-Rosenthal box (<₹2,000) or True "
-            "HEPA H13 purifier in a closed bedroom; outdoors, wear a snug N95/FFP2 mask."
+            f"For your '{budget_label}' budget, combine wet mopping, draft sealing, and a DIY "
+            "MERV-13 Corsi-Rosenthal box (<₹2,000) or True HEPA H13 purifier in a closed bedroom; "
+            "outdoors, wear a snug N95/FFP2 mask."
         )
         why_list = [
             "Cloth/surgical masks lack edge seals and electrostatic capture for 2.5 µm particles.",
             "Closing bedroom doors keeps filtered air from escaping into unsealed corridors.",
         ]
-    elif any(word in q_lower for word in ("commute", "car", "metro", "bus", "carpool", "drive")):
+    elif any(w in q_lower for w in ("commute", "car", "metro", "bus", "carpool", "drive")):
         answer = (
             f"Switching from {profile.commute_mode.value.replace('_', ' ')} to Metro/EV bus or "
             "a 3-family carpool directly reduces morning kerbside NO₂ and tailpipe PM2.5 while "
-            "cutting ~9.5–14.2 kg CO₂/week. If driving, keep AC on recirculation mode."
+            "cutting ~9.5-14.2 kg CO₂/week. If driving, keep AC on recirculation mode."
         )
         why_list = [
             "AC recirculation blocks concentrated roadside exhaust plumes from the cabin.",
@@ -492,7 +492,7 @@ def generate_fallback_chat_reply(
             f"({air_quality.current_category.value}) and dominant pollutant "
             f"{air_quality.dominant_pollutant}, keep windows sealed near the {peak_time} "
             f"inversion peak, ventilate briefly during {safe_range}, and follow your "
-            f"{profile.budget_tier.value.replace('_', ' ')} IAQ steps."
+            f"{budget_label} IAQ steps."
         )
         why_list = [
             "Timing airing to the afternoon mixing window cuts indoor PM2.5 ingress by ~20%.",
@@ -507,15 +507,13 @@ def generate_fallback_chat_reply(
             f"karein. Details: {answer}"
         )
 
-    from app.core.security import get_medical_disclaimer
-
     return ChatResponse(
         answer=answer,
         why_it_matters=why_list,
         source="deterministic_fallback",
         medical_disclaimer=get_medical_disclaimer(
             air_quality.current_category.value,
-            [m.value for m in profile.vulnerable_members],
+            [member.value for member in profile.vulnerable_members],
             profile.language.value,
         ),
     )

@@ -1,8 +1,10 @@
 import { MessageSquare, Send } from 'lucide-react';
 import { useState } from 'react';
 import type { ChatMessage } from '../types';
+import { STARTER_CHAT_PROMPTS } from '../utils/constants';
 
-interface SmogChatProps {
+/** Props for the grounded multi-turn Smog Q&A assistant. */
+export interface SmogChatProps {
   messages: ChatMessage[];
   onSendQuestion: (question: string) => Promise<void>;
   isSending: boolean;
@@ -11,12 +13,7 @@ interface SmogChatProps {
   currentNaqi: number | null;
 }
 
-const STARTER_PROMPTS = [
-  'When is the safest time to open windows today?',
-  'How can I cut indoor PM2.5 on my current budget?',
-  'Why does my commute choice affect morning smog?',
-];
-
+/** Multi-turn Q&A assistant grounded in live NAQI, safe window, and household context. */
 export function SmogChat({
   messages,
   onSendQuestion,
@@ -59,7 +56,7 @@ export function SmogChat({
       </div>
 
       <div className="mb-3 flex flex-wrap gap-2" aria-label="Suggested smog questions">
-        {STARTER_PROMPTS.map((prompt) => (
+        {STARTER_CHAT_PROMPTS.map((prompt) => (
           <button
             key={prompt}
             type="button"

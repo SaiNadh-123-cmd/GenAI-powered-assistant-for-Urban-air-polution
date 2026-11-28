@@ -32,7 +32,7 @@ def create_app() -> FastAPI:
     )
     app.add_middleware(SecurityHeadersMiddleware)
 
-    app.add_exception_handler(HTTPException, rate_limit_exception_handler)  # type: ignore[arg-type]
+    app.add_exception_handler(HTTPException, rate_limit_exception_handler)
 
     @app.exception_handler(PromptInjectionError)
     async def handle_injection_error(

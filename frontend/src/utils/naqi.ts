@@ -1,5 +1,6 @@
 import type { NAQICategory } from '../types';
 
+/** Colorblind-safe badge styling and guidance per CPCB NAQI category. */
 export interface NAQIVisualStyle {
   badgeClasses: string;
   barColor: string;
@@ -7,6 +8,7 @@ export interface NAQIVisualStyle {
   guidance: string;
 }
 
+/** Mapping from Indian CPCB NAQI category to high-contrast badge styles and guidance. */
 export const NAQI_STYLE_MAP: Record<NAQICategory, NAQIVisualStyle> = {
   Good: {
     badgeClasses: 'bg-emerald-800 text-white border-emerald-900',
@@ -46,6 +48,7 @@ export const NAQI_STYLE_MAP: Record<NAQICategory, NAQIVisualStyle> = {
   },
 };
 
+/** Format an ISO timestamp or time string into a concise HH:MM label. */
 export function formatHourLabel(isoTime: string): string {
   if (!isoTime) return '--:--';
   const tIndex = isoTime.indexOf('T');

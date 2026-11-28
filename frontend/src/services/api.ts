@@ -18,33 +18,66 @@ const API_BASE =
 interface ApiErrorPayload {
   detail?: string;
   error?: string;
+  code?: string;
+}
+
+/** Typed domain error raised when a backend or serverless API call fails. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(message: string, status: number, code = 'API_ERROR') {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
 }
 
 async function handleJsonResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
-    try {
-      const payload = (await response.json()) as ApiErrorPayload;
-      if (payload.detail) {
-        message = payload.detail;
+    let code = `HTTP_${response.status}`;
+    const rawText = await response.text();
+    if (rawText) {
+      try {
+        const parsed = JSON.parse(rawText) as ApiErrorPayload;
+        if (parsed.detail) message = parsed.detail;
+        if (parsed.code) code = parsed.code;
+      } catch {
+        message = `${message}: ${rawText.slice(0, 120)}`;
       }
-    } catch {
-      // Ignore JSON parse error on non-JSON error responses
     }
-    throw new Error(message);
+    throw new ApiError(message, response.status, code);
   }
   return (await response.json()) as T;
 }
 
+async function postJson<TResponse, TBody>(
+  endpoint: string,
+  body: TBody,
+  signal?: AbortSignal,
+): Promise<TResponse> {
+  const response = await fetch(`${API_BASE}${endpoint}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal,
+    body: JSON.stringify(body),
+  });
+  return handleJsonResponse<TResponse>(response);
+}
+
+/** Search city candidates via Open-Meteo Geocoding proxy endpoint. */
 export async function searchCities(
   query: string,
   signal?: AbortSignal,
 ): Promise<CitySearchResult[]> {
   const url = `${API_BASE}/locations/search?q=${encodeURIComponent(query)}`;
-  const res = await fetch(url, { signal });
-  return handleJsonResponse<CitySearchResult[]>(res);
+  const response = await fetch(url, { signal });
+  return handleJsonResponse<CitySearchResult[]>(response);
 }
 
+/** Fetch live or simulated Indian CPCB NAQI telemetry and 24-hour forecast. */
 export async function fetchAirQuality(
   params: {
     locationName: string;
@@ -62,10 +95,11 @@ export async function fetchAirQuality(
   if (params.simulatedNaqi !== null) {
     search.set('simulated_naqi', String(params.simulatedNaqi));
   }
-  const res = await fetch(`${API_BASE}/air-quality?${search.toString()}`, { signal });
-  return handleJsonResponse<AirQualityResponse>(res);
+  const response = await fetch(`${API_BASE}/air-quality?${search.toString()}`, { signal });
+  return handleJsonResponse<AirQualityResponse>(response);
 }
 
+/** Generate a personalized, schema-validated clean-air action plan. */
 export async function generateActionPlan(
   params: {
     locationName: string;
@@ -76,28 +110,28 @@ export async function generateActionPlan(
   },
   signal?: AbortSignal,
 ): Promise<ActionPlanResponse> {
-  const res = await fetch(`${API_BASE}/plan`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    signal,
-    body: JSON.stringify({
+  return postJson<ActionPlanResponse, Record<string, unknown>>(
+    '/plan',
+    {
       location_name: params.locationName,
       latitude: params.latitude,
       longitude: params.longitude,
       simulated_naqi: params.simulatedNaqi,
       profile: params.profile,
-    }),
-  });
-  return handleJsonResponse<ActionPlanResponse>(res);
+    },
+    signal,
+  );
 }
 
+/** Fetch the catalog of deterministic Impact Simulator interventions. */
 export async function fetchImpactCatalog(
   signal?: AbortSignal,
 ): Promise<ImpactActionCatalogItem[]> {
-  const res = await fetch(`${API_BASE}/impact/catalog`, { signal });
-  return handleJsonResponse<ImpactActionCatalogItem[]>(res);
+  const response = await fetch(`${API_BASE}/impact/catalog`, { signal });
+  return handleJsonResponse<ImpactActionCatalogItem[]>(response);
 }
 
+/** Deterministically calculate CO2, PM2.5, cigarette-equivalent, and INR savings. */
 export async function calculateImpact(
   params: {
     selectedActionIds: string[];
@@ -107,20 +141,19 @@ export async function calculateImpact(
   },
   signal?: AbortSignal,
 ): Promise<ImpactResponse> {
-  const res = await fetch(`${API_BASE}/impact`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    signal,
-    body: JSON.stringify({
+  return postJson<ImpactResponse, Record<string, unknown>>(
+    '/impact',
+    {
       selected_action_ids: params.selectedActionIds,
       baseline_pm2_5: params.baselinePm25,
       commute_days_per_week: params.commuteDaysPerWeek,
       household_size: params.householdSize,
-    }),
-  });
-  return handleJsonResponse<ImpactResponse>(res);
+    },
+    signal,
+  );
 }
 
+/** Send a grounded smog Q&A message to the assistant endpoint. */
 export async function sendChatQuestion(
   params: {
     question: string;
@@ -133,19 +166,17 @@ export async function sendChatQuestion(
   },
   signal?: AbortSignal,
 ): Promise<ChatResponse> {
-  const res = await fetch(`${API_BASE}/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    signal,
-    body: JSON.stringify({
+  return postJson<ChatResponse, Record<string, unknown>>(
+    '/chat',
+    {
       question: params.question,
-      history: params.history.map((m) => ({ role: m.role, content: m.content })),
+      history: params.history.map((msg) => ({ role: msg.role, content: msg.content })),
       location_name: params.locationName,
       latitude: params.latitude,
       longitude: params.longitude,
       simulated_naqi: params.simulatedNaqi,
       profile: params.profile,
-    }),
-  });
-  return handleJsonResponse<ChatResponse>(res);
+    },
+    signal,
+  );
 }

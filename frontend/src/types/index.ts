@@ -18,6 +18,12 @@ export type NAQICategory =
   | 'Very Poor'
   | 'Severe';
 
+export interface SelectedLocation {
+  name: string;
+  latitude: number;
+  longitude: number;
+}
+
 export interface CitySearchResult {
   name: string;
   admin1: string | null;

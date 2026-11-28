@@ -1,18 +1,9 @@
-import {
-  AlertCircle,
-  Check,
-  Clock,
-  Copy,
-  Home,
-  Leaf,
-  Megaphone,
-  Sparkles,
-  Volume2,
-} from 'lucide-react';
-import { useState } from 'react';
+import { AlertCircle, Clock, Home, Leaf, Sparkles, Volume2 } from 'lucide-react';
 import type { ActionPlanResponse } from '../types';
+import { CommunityToolkitCard } from './CommunityToolkitCard';
 
-interface ActionPlanPanelProps {
+/** Props for the personalized clean-air action plan panel. */
+export interface ActionPlanPanelProps {
   planResponse: ActionPlanResponse | null;
   isLoading: boolean;
   error: string | null;
@@ -20,6 +11,7 @@ interface ActionPlanPanelProps {
   speechSupported: boolean;
 }
 
+/** Render daily routine, budget-filtered IAQ hacks, sustainable swaps, and optional RWA card. */
 export function ActionPlanPanel({
   planResponse,
   isLoading,
@@ -27,18 +19,6 @@ export function ActionPlanPanel({
   onReadPlan,
   speechSupported,
 }: ActionPlanPanelProps) {
-  const [copiedNotice, setCopiedNotice] = useState(false);
-
-  const handleCopyNotice = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedNotice(true);
-      window.setTimeout(() => setCopiedNotice(false), 2000);
-    } catch {
-      // Clipboard may be unavailable in restricted contexts
-    }
-  };
-
   if (error) {
     return (
       <section
@@ -211,51 +191,7 @@ export function ActionPlanPanel({
         </div>
       </div>
 
-      {plan.community_action_card && (
-        <div className="rounded-2xl border-2 border-teal-700 bg-teal-50 p-4 hc-surface">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Megaphone className="h-5 w-5 text-teal-800" aria-hidden="true" />
-              <h3 className="text-base font-bold text-teal-950 hc-muted">
-                Community / RWA Action Toolkit
-              </h3>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                handleCopyNotice(plan.community_action_card?.dust_suppression_notice ?? '')
-              }
-              className="inline-flex items-center gap-1.5 rounded-lg border border-teal-700 bg-white px-3 py-1 text-xs font-semibold text-teal-900 hover:bg-teal-100 hc-surface"
-            >
-              {copiedNotice ? (
-                <>
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Notice Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Copy RWA Notice</span>
-                </>
-              )}
-            </button>
-          </div>
-          <div className="grid gap-3 md:grid-cols-3">
-            <div className="rounded-xl bg-white p-3 text-sm text-slate-800 hc-surface">
-              <h4 className="font-bold text-slate-900 hc-muted">Neighbourhood Carpool</h4>
-              <p className="mt-1 text-xs">{plan.community_action_card.carpool_plan}</p>
-            </div>
-            <div className="rounded-xl bg-white p-3 text-sm text-slate-800 hc-surface">
-              <h4 className="font-bold text-slate-900 hc-muted">School Recess Advisory</h4>
-              <p className="mt-1 text-xs">{plan.community_action_card.school_recess_advisory}</p>
-            </div>
-            <div className="rounded-xl bg-white p-3 text-sm text-slate-800 hc-surface">
-              <h4 className="font-bold text-slate-900 hc-muted">Dust-Suppression Notice</h4>
-              <p className="mt-1 text-xs">{plan.community_action_card.dust_suppression_notice}</p>
-            </div>
-          </div>
-        </div>
-      )}
+      {plan.community_action_card && <CommunityToolkitCard card={plan.community_action_card} />}
     </section>
   );
 }

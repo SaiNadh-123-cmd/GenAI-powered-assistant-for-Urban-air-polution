@@ -34,6 +34,34 @@ flowchart LR
     GEM -.->|"No API Key / Rate Limit / Error"| FB["Deterministic Expert<br/>Fallback Engine"]
 ```
 
+### Repository Architecture Tree
+
+```text
+├── netlify.toml                         # Build, zero-404 /api/* redirect, SPA fallback & security headers
+├── netlify/
+│   ├── functions/api.mjs                # Single top-level Netlify serverless entrypoint
+│   └── shared/                          # Modular serverless domain logic (constants, security, NAQI, impact, fallback, gemini, router)
+├── backend/
+│   ├── pyproject.toml                   # Pytest + Ruff (mccabe max-complexity=10) config
+│   ├── app/
+│   │   ├── main.py                      # FastAPI app, strict CORS & exception handlers
+│   │   ├── api/routes.py                # /api/v1 endpoints & sliding-window rate limiter
+│   │   ├── core/                        # config.py, constants.py, cache.py, security.py
+│   │   ├── models/schemas.py            # Strict Pydantic v2 input/output schemas
+│   │   └── services/                    # aqi_service.py, naqi_calculator.py, impact_catalog.py, impact_calculator.py, genai_service.py, fallback_engine.py
+│   └── tests/                           # Offline unit & API tests (pytest + coverage)
+└── frontend/
+    ├── eslint.config.js                 # ESLint + strict TS + react-hooks + jsx-a11y
+    ├── tsconfig.json                    # strict, noUnusedLocals, noUnusedParameters, noImplicitReturns
+    └── src/
+        ├── App.tsx                      # Clean layout shell with lazy secondary panels
+        ├── hooks/                       # useSmogAssistant.ts, useCitySearch.ts, useAccessibility.ts
+        ├── services/api.ts              # Typed ApiError & AbortSignal fetch wrappers
+        ├── utils/                       # constants.ts, naqi.ts, speech.ts
+        ├── components/                  # Header, AccessibilityToolbar, LocationIntake, SimulationOverrideCard, ProfileForm, SmogDashboard, HourlyForecastChart, ActionPlanPanel, CommunityToolkitCard, ImpactSimulator, ImpactMetricsGrid, ImpactMethodologyDrawer, SmogChat, Footer
+        └── __tests__/                   # Vitest + Testing Library + vitest-axe WCAG suites
+```
+
 ### Key Decision Logic
 
 1. **Deterministic Indian CPCB NAQI Engine (`backend/app/services/aqi_service.py` & `netlify/functions/api.mjs`)**:

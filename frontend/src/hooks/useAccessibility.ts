@@ -2,7 +2,19 @@ import { useEffect, useState } from 'react';
 import type { TextScale } from '../types';
 import { isSpeechSupported, speakText, stopSpeech } from '../utils/speech';
 
-export function useAccessibility() {
+/** Return contract for inclusive WCAG UI controls. */
+export interface UseAccessibilityReturn {
+  highContrast: boolean;
+  setHighContrast: React.Dispatch<React.SetStateAction<boolean>>;
+  textScale: TextScale;
+  setTextScale: (scale: TextScale) => void;
+  isSpeaking: boolean;
+  speechSupported: boolean;
+  toggleReadAloud: (summaryText: string) => void;
+}
+
+/** Manage High-Contrast mode, text size scaling, and Web Speech API narration. */
+export function useAccessibility(): UseAccessibilityReturn {
   const [highContrast, setHighContrast] = useState(false);
   const [textScale, setTextScale] = useState<TextScale>('md');
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -16,7 +28,7 @@ export function useAccessibility() {
 
   useEffect(() => () => stopSpeech(), []);
 
-  const toggleReadAloud = (summaryText: string) => {
+  const toggleReadAloud = (summaryText: string): void => {
     if (!isSpeechSupported()) return;
     if (isSpeaking) {
       stopSpeech();

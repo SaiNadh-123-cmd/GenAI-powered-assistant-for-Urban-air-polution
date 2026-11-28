@@ -11,8 +11,10 @@ import {
 } from 'lucide-react';
 import type { AirQualityResponse, NAQICategory } from '../types';
 import { formatHourLabel, NAQI_STYLE_MAP } from '../utils/naqi';
+import { HourlyForecastChart } from './HourlyForecastChart';
 
-interface SmogDashboardProps {
+/** Props for the real-time smog intelligence telemetry dashboard. */
+export interface SmogDashboardProps {
   airQuality: AirQualityResponse | null;
   isLoading: boolean;
   error: string | null;
@@ -35,6 +37,7 @@ function CategoryIcon({ category }: { category: NAQICategory }) {
   }
 }
 
+/** Display Indian CPCB NAQI badge, pollutant concentrations, safe window, and inversion peak. */
 export function SmogDashboard({ airQuality, isLoading, error }: SmogDashboardProps) {
   if (error) {
     return (
@@ -69,10 +72,16 @@ export function SmogDashboard({ airQuality, isLoading, error }: SmogDashboardPro
   }
 
   const style = NAQI_STYLE_MAP[airQuality.current_category];
-  const maxHourlyPm25 = Math.max(
-    60,
-    ...airQuality.hourly_forecast.map((item) => item.pm2_5),
-  );
+  const pollutantCards = [
+    { label: 'PM2.5', value: `${airQuality.current_pollutants.pm2_5} µg/m³` },
+    { label: 'PM10', value: `${airQuality.current_pollutants.pm10} µg/m³` },
+    { label: 'NO₂', value: `${airQuality.current_pollutants.nitrogen_dioxide} µg/m³` },
+    { label: 'O₃', value: `${airQuality.current_pollutants.ozone} µg/m³` },
+    {
+      label: 'CO',
+      value: `${(airQuality.current_pollutants.carbon_monoxide_ug / 1000).toFixed(2)} mg/m³`,
+    },
+  ];
 
   return (
     <section
@@ -114,16 +123,7 @@ export function SmogDashboard({ airQuality, isLoading, error }: SmogDashboardPro
       </p>
 
       <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-        {[
-          { label: 'PM2.5', value: `${airQuality.current_pollutants.pm2_5} µg/m³` },
-          { label: 'PM10', value: `${airQuality.current_pollutants.pm10} µg/m³` },
-          { label: 'NO₂', value: `${airQuality.current_pollutants.nitrogen_dioxide} µg/m³` },
-          { label: 'O₃', value: `${airQuality.current_pollutants.ozone} µg/m³` },
-          {
-            label: 'CO',
-            value: `${(airQuality.current_pollutants.carbon_monoxide_ug / 1000).toFixed(2)} mg/m³`,
-          },
-        ].map((metric) => (
+        {pollutantCards.map((metric) => (
           <div
             key={metric.label}
             className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 hc-surface"
@@ -164,46 +164,7 @@ export function SmogDashboard({ airQuality, isLoading, error }: SmogDashboardPro
         </div>
       </div>
 
-      <div className="mt-5">
-        <h3 className="mb-2 text-sm font-semibold text-slate-800 hc-muted">
-          Next 24-Hour PM2.5 Curve (µg/m³)
-        </h3>
-        <div
-          className="flex h-28 items-end gap-1 rounded-xl border border-slate-200 bg-slate-50 p-3 hc-surface"
-          role="img"
-          aria-label={`24-hour PM2.5 forecast ranging from ${Math.min(
-            ...airQuality.hourly_forecast.map((h) => h.pm2_5),
-          )} to ${Math.max(...airQuality.hourly_forecast.map((h) => h.pm2_5))} micrograms per cubic meter`}
-        >
-          {airQuality.hourly_forecast.slice(0, 24).map((reading) => {
-            const heightPct = Math.max(8, Math.round((reading.pm2_5 / maxHourlyPm25) * 100));
-            const barStyle = NAQI_STYLE_MAP[reading.naqi_category];
-            return (
-              <div
-                key={reading.time}
-                className="group flex h-full flex-1 flex-col items-center justify-end"
-                title={`${formatHourLabel(reading.time)}: PM2.5 ${reading.pm2_5} µg/m³ | NAQI ${reading.naqi} (${reading.naqi_category})`}
-              >
-                <div
-                  className={`w-full rounded-t ${barStyle.barColor}`}
-                  style={{ height: `${heightPct}%` }}
-                />
-              </div>
-            );
-          })}
-        </div>
-        <div className="mt-1 flex justify-between text-[11px] text-slate-600 hc-muted">
-          <span>{formatHourLabel(airQuality.hourly_forecast[0]?.time ?? '')}</span>
-          <span>+8h</span>
-          <span>+16h</span>
-          <span>
-            {formatHourLabel(
-              airQuality.hourly_forecast[Math.min(23, airQuality.hourly_forecast.length - 1)]
-                ?.time ?? '',
-            )}
-          </span>
-        </div>
-      </div>
+      <HourlyForecastChart hourlyForecast={airQuality.hourly_forecast} />
     </section>
   );
 }

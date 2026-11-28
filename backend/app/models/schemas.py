@@ -296,7 +296,7 @@ class ChatMessage(BaseModel):
 
     @field_validator("content")
     @classmethod
-    def clean_content(cls, value: str, info: object) -> str:
+    def clean_content(cls, value: str) -> str:
         """Sanitize message content."""
         return sanitize_text(value, max_length=1000)
 
