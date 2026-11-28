@@ -2,7 +2,7 @@ import type { ActionPlanResponse } from '../types';
 
 /** Return true when browser Web Speech API synthesis is available. */
 export function isSpeechSupported(): boolean {
-  return typeof window !== 'undefined' && 'speechSynthesis' in window;
+  return typeof window !== 'undefined' && Boolean(window.speechSynthesis);
 }
 
 /** Cancel any active speech synthesis utterance. */

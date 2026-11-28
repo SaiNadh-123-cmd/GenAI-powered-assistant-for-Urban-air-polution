@@ -24,7 +24,7 @@ export function VulnerableCheckboxes({ selected, onToggle }: VulnerableCheckboxe
               htmlFor={inputId}
               className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm ${
                 checked
-                  ? 'border-teal-700 bg-teal-50 font-medium text-teal-950'
+                  ? 'border-teal-700 bg-teal-50 font-medium text-teal-950 hc-selected'
                   : 'border-slate-300 bg-white text-slate-800 hc-surface'
               }`}
             >

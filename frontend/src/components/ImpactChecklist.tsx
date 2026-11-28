@@ -27,7 +27,7 @@ export function ImpactChecklist({
               key={actionItem.id}
               className={`flex items-start gap-2.5 rounded-xl border p-3 transition-colors ${
                 checked
-                  ? 'border-teal-700 bg-teal-50'
+                  ? 'border-teal-700 bg-teal-50 hc-selected'
                   : 'border-slate-200 bg-white hover:bg-slate-50 hc-surface'
               }`}
             >

@@ -260,5 +260,7 @@ describe('VayuMitra App integration', () => {
     );
     await user.click(screen.getByRole('button', { name: /Read Aloud/i }));
     await user.click(screen.getByRole('button', { name: /Listen to Plan/i }));
+    await user.click(screen.getByRole('button', { name: /Refresh Live AQI/i }));
+    expect(await screen.findByText('[SEVERE · 455]')).toBeInTheDocument();
   });
 });

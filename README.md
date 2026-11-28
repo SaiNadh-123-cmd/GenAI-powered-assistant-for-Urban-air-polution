@@ -2,8 +2,8 @@
 
 > **Production-grade GenAI + Deterministic Air-Quality Assistant for Indian Families & Community/RWA Leads**
 
-- **Live Netlify Demo**: `[https://<your-vayumitra-site>.netlify.app](https://<your-vayumitra-site>.netlify.app)` *(replace with your deployed Netlify URL)*
-- **Demo Video**: `[Watch 2-Minute Walkthrough](https://<your-demo-video-link>)` *(replace with your demo video link)*
+- **Repository**: [SaiNadh-123-cmd/GenAI-powered-assistant-for-Urban-air-polution](https://github.com/SaiNadh-123-cmd/GenAI-powered-assistant-for-Urban-air-polution)
+- **Live Hosting Config**: Ready for zero-404 Netlify deployment via [netlify.toml](netlify.toml) (`/api/*` -> `/.netlify/functions/api/:splat`)
 
 VayuMitra helps households and Resident Welfare Associations (RWAs) navigate severe winter thermal-inversion smog episodes by combining real-time Open-Meteo telemetry, deterministic **Indian CPCB National AQI (NAQI)** engineering math, **Gemini 3.8 Flash** structured personalization (with an automatic deterministic fallback engine), and a **WCAG 2.1 AA** accessible React interface—all unified in a single strict TypeScript codebase sharing `shared/` between frontend and Netlify serverless functions.
 

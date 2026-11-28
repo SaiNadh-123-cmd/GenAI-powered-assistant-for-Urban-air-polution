@@ -35,6 +35,17 @@ html.high-contrast .hc-surface {
   border-color: #facc15 !important;
 }
 
+html.high-contrast .hc-selected {
+  background-color: #111827 !important;
+  color: #ffffff !important;
+  border-color: #facc15 !important;
+  box-shadow: 0 0 0 1px #facc15 !important;
+}
+
+html.high-contrast .hc-selected .hc-muted {
+  color: #f3f4f6 !important;
+}
+
 html.high-contrast .hc-muted {
   color: #e5e7eb !important;
 }

@@ -58,11 +58,15 @@ export function useImpactState(airQuality: AirQualityResponse | null): UseImpact
       },
       controller.signal,
     )
-      .then((calculated) => setImpact(calculated))
-      .catch((err) => {
-        if ((err as Error).name !== 'AbortError') setImpact(null);
+      .then((calculated) => {
+        if (!controller.signal.aborted) setImpact(calculated);
       })
-      .finally(() => setImpactLoading(false));
+      .catch((err) => {
+        if ((err as Error).name !== 'AbortError' && !controller.signal.aborted) setImpact(null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setImpactLoading(false);
+      });
     return () => controller.abort();
   }, [airQuality, selectedActionIds, commuteDays, householdSize]);
 

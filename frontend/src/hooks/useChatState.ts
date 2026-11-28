@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { sendChatQuestion } from '../services/api';
 import type { ChatMessage, SelectedLocation, UserProfile } from '../types';
 
@@ -10,7 +10,17 @@ export interface UseChatStateReturn {
   handleSendChat: (question: string) => Promise<void>;
 }
 
-/** Manage multi-turn grounded Smog Q&A history and error feedback. */
+function handleChatError(
+  err: unknown,
+  signal: AbortSignal,
+  setChatError: (msg: string) => void,
+): void {
+  if ((err as Error).name !== 'AbortError' && !signal.aborted) {
+    setChatError((err as Error).message || 'Could not reach VayuMitra assistant.');
+  }
+}
+
+/** Manage multi-turn grounded Smog Q&A history with AbortController cancellation. */
 export function useChatState(
   location: SelectedLocation,
   simulatedNaqi: number | null,
@@ -19,23 +29,33 @@ export function useChatState(
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatSending, setChatSending] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   const handleSendChat = useCallback(
     async (question: string): Promise<void> => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
       setChatError(null);
       const nextHistory: ChatMessage[] = [...chatMessages, { role: 'user', content: question }];
       setChatMessages(nextHistory);
       setChatSending(true);
       try {
-        const reply = await sendChatQuestion({
-          question,
-          history: chatMessages,
-          locationName: location.name,
-          latitude: location.latitude,
-          longitude: location.longitude,
-          simulatedNaqi,
-          profile: profileRef.current,
-        });
+        const reply = await sendChatQuestion(
+          {
+            question,
+            history: chatMessages,
+            locationName: location.name,
+            latitude: location.latitude,
+            longitude: location.longitude,
+            simulatedNaqi,
+            profile: profileRef.current,
+          },
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
         setChatMessages([
           ...nextHistory,
           {
@@ -46,9 +66,9 @@ export function useChatState(
           },
         ]);
       } catch (err) {
-        setChatError((err as Error).message || 'Could not reach VayuMitra assistant.');
+        handleChatError(err, controller.signal, setChatError);
       } finally {
-        setChatSending(false);
+        if (!controller.signal.aborted) setChatSending(false);
       }
     },
     [chatMessages, location, simulatedNaqi, profileRef],

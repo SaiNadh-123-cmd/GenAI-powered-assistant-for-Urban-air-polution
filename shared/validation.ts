@@ -4,6 +4,7 @@
 
 import type {
   BudgetTier,
+  ChatHistoryTurn,
   CommuteMode,
   HomeType,
   LanguagePreference,
@@ -137,6 +138,25 @@ export function validateProfile(rawProfile: unknown): UserProfile {
     language: pickValid(obj.language, VALID_LANGUAGES, 'standard_english'),
     household_notes: rawNotes.trim() ? validateSafeInput(rawNotes, 240) : '',
   };
+}
+
+const VALID_CHAT_ROLES = new Set(['user', 'assistant', 'model']);
+
+function parseChatTurn(item: unknown): ChatHistoryTurn | null {
+  if (!item || typeof item !== 'object') return null;
+  const { role, content } = item as Record<string, unknown>;
+  if (typeof content !== 'string' || !VALID_CHAT_ROLES.has(String(role))) return null;
+  const cleaned = validateSafeInput(content, 400);
+  return cleaned ? { role: role === 'user' ? 'user' : 'assistant', content: cleaned } : null;
+}
+
+/** Validate and sanitize up to 6 recent multi-turn chat history entries. */
+export function sanitizeChatHistory(rawHistory: unknown): ChatHistoryTurn[] {
+  if (!Array.isArray(rawHistory)) return [];
+  return rawHistory
+    .slice(-6)
+    .map(parseChatTurn)
+    .filter((turn): turn is ChatHistoryTurn => turn !== null);
 }
 
 /** Build a non-intrusive, responsible health guardrail disclaimer. */

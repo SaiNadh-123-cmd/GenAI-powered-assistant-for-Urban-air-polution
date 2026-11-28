@@ -33,13 +33,22 @@ export class ApiError extends Error {
   }
 }
 
+function safeJsonParse(rawText: string): ApiErrorPayload | null {
+  try {
+    const parsed: unknown = JSON.parse(rawText);
+    return parsed && typeof parsed === 'object' ? (parsed as ApiErrorPayload) : null;
+  } catch {
+    return null;
+  }
+}
+
 function parseErrorPayload(rawText: string, status: number): { message: string; code: string } {
   const fallback = { message: `Request failed (${status})`, code: `HTTP_${status}` };
   if (!rawText.trim()) return fallback;
-  if (!rawText.trimStart().startsWith('{')) {
+  const parsed = rawText.trimStart().startsWith('{') ? safeJsonParse(rawText) : null;
+  if (!parsed) {
     return { message: `${fallback.message}: ${rawText.slice(0, 120)}`, code: fallback.code };
   }
-  const parsed = JSON.parse(rawText) as ApiErrorPayload;
   return {
     message: parsed.detail ?? fallback.message,
     code: parsed.code ?? fallback.code,

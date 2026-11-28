@@ -40,7 +40,7 @@ export function PersonaSelector({ persona, onChangePersona }: PersonaSelectorPro
               aria-pressed={selected}
               className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors ${
                 selected
-                  ? 'border-teal-700 bg-teal-50 text-slate-950 ring-1 ring-teal-700'
+                  ? 'border-teal-700 bg-teal-50 text-slate-950 ring-1 ring-teal-700 hc-selected'
                   : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50 hc-surface'
               }`}
             >

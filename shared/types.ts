@@ -216,6 +216,12 @@ export interface ChatMessage {
   source?: 'gemini' | 'deterministic_fallback';
 }
 
+/** Sanitized wire format for multi-turn chat history sent to the API. */
+export interface ChatHistoryTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 /** Grounded Smog Q&A response payload. */
 export interface ChatResponse {
   answer: string;

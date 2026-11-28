@@ -15,6 +15,16 @@ export interface UsePlanStateReturn {
   handleGeneratePlan: () => Promise<void>;
 }
 
+function handlePlanError(
+  err: unknown,
+  signal: AbortSignal,
+  setPlanError: (msg: string) => void,
+): void {
+  if ((err as Error).name !== 'AbortError' && !signal.aborted) {
+    setPlanError((err as Error).message || 'Could not generate clean-air action plan.');
+  }
+}
+
 /** Manage clean-air plan generation requests with stale-request cancellation. */
 export function usePlanState(
   location: SelectedLocation,
@@ -46,17 +56,16 @@ export function usePlanState(
           },
           controller.signal,
         );
+        if (controller.signal.aborted) return;
         setPlanResponse(res);
         onAirQualitySynced(res.air_quality);
         if (res.plan.recommended_action_ids.length > 0) {
           onRecommendedActions(res.plan.recommended_action_ids);
         }
       } catch (err) {
-        if ((err as Error).name !== 'AbortError') {
-          setPlanError((err as Error).message || 'Could not generate clean-air action plan.');
-        }
+        handlePlanError(err, controller.signal, setPlanError);
       } finally {
-        setPlanLoading(false);
+        if (!controller.signal.aborted) setPlanLoading(false);
       }
     },
     [location, simulatedNaqi, onAirQualitySynced, onRecommendedActions],

@@ -60,6 +60,32 @@ describe('Pure utilities, ApiError, and useCitySearch hook', () => {
       expect((err as ApiError).status).toBe(502);
       expect((err as ApiError).message).toContain('Bad Gateway');
     }
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{malformed-json', { status: 504 })),
+    );
+    await expect(
+      fetchAirQuality({
+        locationName: 'Delhi',
+        latitude: 28.6139,
+        longitude: 77.209,
+        simulatedNaqi: null,
+      }),
+    ).rejects.toMatchObject({ name: 'ApiError', status: 504, code: 'HTTP_504' });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 400 })),
+    );
+    await expect(
+      fetchAirQuality({
+        locationName: 'Delhi',
+        latitude: 28.6139,
+        longitude: 77.209,
+        simulatedNaqi: null,
+      }),
+    ).rejects.toMatchObject({ name: 'ApiError', status: 400, code: 'HTTP_400' });
   });
 
   it('debounces city search by 350ms and skips short queries', async () => {

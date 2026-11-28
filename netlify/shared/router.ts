@@ -3,8 +3,13 @@
  */
 
 import { calculateDirectImpact, getImpactCatalog } from '../../shared/impact';
-import type { ImpactRequest } from '../../shared/types';
-import { PromptInjectionError, validateProfile, validateSafeInput } from '../../shared/validation';
+import type { AirQualityResponse, ImpactRequest, UserProfile } from '../../shared/types';
+import {
+  PromptInjectionError,
+  sanitizeChatHistory,
+  validateProfile,
+  validateSafeInput,
+} from '../../shared/validation';
 import { getAirQuality, resetAqiCache, searchCities } from './aqiService';
 import {
   generateActionPlan,
@@ -14,6 +19,7 @@ import {
 } from './genaiService';
 import {
   BadRequestError,
+  PayloadTooLargeError,
   SECURITY_HEADERS,
   checkRateLimit,
   errorResponse,
@@ -27,11 +33,29 @@ import {
 
 type RouteHandler = (event: NetlifyEvent) => Promise<NetlifyResponse>;
 
+const MAX_SELECTED_ACTIONS = 30;
+const MAX_ACTION_ID_LENGTH = 64;
+
 /** Reset all serverless in-memory caches and rate buckets for clean tests. */
 export function resetAllServerlessState(): void {
   resetAqiCache();
   resetPlanCache();
   resetRateLimits();
+}
+
+function parseBoundedNumber(
+  raw: unknown,
+  fallback: number,
+  min: number,
+  max: number,
+  label: string,
+): number {
+  if (raw === undefined || raw === null || raw === '') return fallback;
+  const parsed = typeof raw === 'number' ? raw : Number(String(raw).trim());
+  if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
+    throw new BadRequestError(`${label} must be a finite number between ${min} and ${max}.`);
+  }
+  return parsed;
 }
 
 function parseCoordinates(source: Record<string, unknown>): {
@@ -42,11 +66,48 @@ function parseCoordinates(source: Record<string, unknown>): {
 } {
   const rawName = typeof source.location_name === 'string' ? source.location_name : 'New Delhi';
   const locationName = validateSafeInput(rawName, 120) || 'New Delhi';
-  const latitude = Math.max(-90, Math.min(90, Number(source.latitude ?? 28.6139)));
-  const longitude = Math.max(-180, Math.min(180, Number(source.longitude ?? 77.209)));
-  const rawSim = source.simulated_naqi;
-  const hasSim = rawSim !== undefined && rawSim !== null && rawSim !== '';
-  return { locationName, latitude, longitude, simulatedNaqi: hasSim ? Number(rawSim) : null };
+  const latitude = parseBoundedNumber(source.latitude, 28.6139, -90, 90, 'latitude');
+  const longitude = parseBoundedNumber(source.longitude, 77.209, -180, 180, 'longitude');
+  const hasSim =
+    source.simulated_naqi !== undefined &&
+    source.simulated_naqi !== null &&
+    source.simulated_naqi !== '';
+  const simulatedNaqi = hasSim
+    ? parseBoundedNumber(source.simulated_naqi, 0, 0, 999, 'simulated_naqi')
+    : null;
+  return { locationName, latitude, longitude, simulatedNaqi };
+}
+
+function parseSelectedActionIds(raw: unknown): string[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw) || raw.length > MAX_SELECTED_ACTIONS) {
+    throw new BadRequestError(
+      `selected_action_ids must be an array of at most ${MAX_SELECTED_ACTIONS} items.`,
+    );
+  }
+  const uniqueIds = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== 'string' || !item.trim() || item.length > MAX_ACTION_ID_LENGTH) {
+      throw new BadRequestError('Each selected_action_ids entry must be a short non-empty string.');
+    }
+    uniqueIds.add(item.trim());
+  }
+  return [...uniqueIds];
+}
+
+async function resolveContextAndAqi(body: Record<string, unknown>): Promise<{
+  profile: UserProfile;
+  airQuality: AirQualityResponse;
+}> {
+  const coords = parseCoordinates(body);
+  const profile = validateProfile(body.profile);
+  const airQuality = await getAirQuality(
+    coords.locationName,
+    coords.latitude,
+    coords.longitude,
+    coords.simulatedNaqi,
+  );
+  return { profile, airQuality };
 }
 
 function guardAiRateLimit(event: NetlifyEvent): NetlifyResponse | null {
@@ -95,12 +156,16 @@ async function handleImpactCatalog(): Promise<NetlifyResponse> {
 async function handleImpactSimulation(event: NetlifyEvent): Promise<NetlifyResponse> {
   const body = parseJsonBody(event.body);
   const request: ImpactRequest = {
-    selected_action_ids: Array.isArray(body.selected_action_ids)
-      ? body.selected_action_ids.map(String)
-      : [],
-    baseline_pm2_5: Number(body.baseline_pm2_5 ?? 0),
-    commute_days_per_week: Number(body.commute_days_per_week ?? 5),
-    household_size: Number(body.household_size ?? 4),
+    selected_action_ids: parseSelectedActionIds(body.selected_action_ids),
+    baseline_pm2_5: parseBoundedNumber(body.baseline_pm2_5, 0, 0, 1000, 'baseline_pm2_5'),
+    commute_days_per_week: parseBoundedNumber(
+      body.commute_days_per_week,
+      5,
+      1,
+      7,
+      'commute_days_per_week',
+    ),
+    household_size: parseBoundedNumber(body.household_size, 4, 1, 20, 'household_size'),
   };
   return jsonResponse(200, calculateDirectImpact(request));
 }
@@ -109,14 +174,7 @@ async function handlePlan(event: NetlifyEvent): Promise<NetlifyResponse> {
   const blocked = guardAiRateLimit(event);
   if (blocked) return blocked;
   const body = parseJsonBody(event.body);
-  const coords = parseCoordinates(body);
-  const profile = validateProfile(body.profile);
-  const airQuality = await getAirQuality(
-    coords.locationName,
-    coords.latitude,
-    coords.longitude,
-    coords.simulatedNaqi,
-  );
+  const { profile, airQuality } = await resolveContextAndAqi(body);
   return jsonResponse(200, await generateActionPlan(profile, airQuality));
 }
 
@@ -128,15 +186,9 @@ async function handleChat(event: NetlifyEvent): Promise<NetlifyResponse> {
   if (!question) {
     return errorResponse(422, 'validation_error', 'Question cannot be empty.', 'VALIDATION_FAILED');
   }
-  const coords = parseCoordinates(body);
-  const profile = validateProfile(body.profile);
-  const airQuality = await getAirQuality(
-    coords.locationName,
-    coords.latitude,
-    coords.longitude,
-    coords.simulatedNaqi,
-  );
-  return jsonResponse(200, await generateChatReply(question, profile, airQuality));
+  const history = sanitizeChatHistory(body.history);
+  const { profile, airQuality } = await resolveContextAndAqi(body);
+  return jsonResponse(200, await generateChatReply(question, profile, airQuality, history));
 }
 
 const ROUTE_TABLE = new Map<string, RouteHandler>([
@@ -151,6 +203,9 @@ const ROUTE_TABLE = new Map<string, RouteHandler>([
 ]);
 
 function mapRouteError(err: unknown): NetlifyResponse {
+  if (err instanceof PayloadTooLargeError) {
+    return errorResponse(413, 'payload_too_large', err.message, 'PAYLOAD_TOO_LARGE');
+  }
   if (err instanceof PromptInjectionError) {
     return errorResponse(400, 'invalid_input', err.message, 'PROMPT_INJECTION_BLOCKED');
   }

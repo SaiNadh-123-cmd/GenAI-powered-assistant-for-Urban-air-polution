@@ -246,8 +246,13 @@ describe('WCAG 2.1 AA Automated Accessibility Audit', () => {
     await user.click(screen.getByRole('button', { name: /How this is calculated/i }));
     expect(screen.getByText(/Core Equations/i)).toBeInTheDocument();
 
-    const results = await axe(container);
-    expect(results).toHaveNoViolations();
+    const defaultResults = await axe(container);
+    expect(defaultResults).toHaveNoViolations();
+
+    await user.click(screen.getByRole('button', { name: /High Contrast/i }));
+    expect(document.documentElement.classList.contains('high-contrast')).toBe(true);
+    const hcResults = await axe(container);
+    expect(hcResults).toHaveNoViolations();
   });
 
   it('has zero WCAG 2.1 AA violations in error alert states', async () => {

@@ -7,11 +7,13 @@ import { AlertBanner } from '../components/AlertBanner';
 import { CitySearchInput } from '../components/CitySearchInput';
 import { CommunityToolkitCard } from '../components/CommunityToolkitCard';
 import { HourlyForecastChart } from '../components/HourlyForecastChart';
+import { ImpactMethodologyDrawer } from '../components/ImpactMethodologyDrawer';
 import { ImpactMetricsGrid } from '../components/ImpactMetricsGrid';
 import { ImpactSimulator } from '../components/ImpactSimulator';
 import { ProfileForm } from '../components/ProfileForm';
 import { SimulationOverrideCard } from '../components/SimulationOverrideCard';
 import { SmogChat } from '../components/SmogChat';
+import { SmogDashboard } from '../components/SmogDashboard';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAccessibility } from '../hooks/useAccessibility';
 import { useAqiState } from '../hooks/useAqiState';
@@ -96,7 +98,7 @@ describe('Component interactions, speech utility, and visual state coverage', ()
     render(<CitySearchInput location={DEFAULT_LOCATION} onSelectLocation={onSelect} />);
     const input = screen.getByRole('combobox');
     await user.type(input, 'Mum');
-    const option = await screen.findByRole('button', { name: /Mumbai, Maharashtra/i });
+    const option = await screen.findByRole('option', { name: /Mumbai, Maharashtra/i });
     await user.click(option);
     expect(onSelect).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Mumbai, Maharashtra', latitude: 19.076 }),
@@ -356,7 +358,7 @@ describe('Component interactions, speech utility, and visual state coverage', ()
     await user.click(screen.getByRole('button', { name: 'Mumbai' }));
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ name: 'Mumbai, Maharashtra' }));
     await user.type(screen.getByRole('combobox'), 'Sing');
-    await user.click(await screen.findByRole('button', { name: /Singapore/i }));
+    await user.click(await screen.findByRole('option', { name: /Singapore/i }));
     expect(onSelect).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Singapore, Singapore' }),
     );
@@ -374,5 +376,299 @@ describe('Component interactions, speech utility, and visual state coverage', ()
         simulatedNaqi: 300,
       }),
     ).rejects.toMatchObject({ status: 500, code: 'HTTP_500' });
+  });
+
+  it('supports CitySearchInput keyboard navigation, ImpactMethodologyDrawer null guard, and ProfileForm uncheck', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<ImpactMethodologyDrawer impact={null} />);
+    expect(container.firstChild).toBeNull();
+
+    const onChangeProfile = vi.fn();
+    const profileView = render(
+      <ProfileForm
+        profile={DEFAULT_PROFILE}
+        onChangeProfile={onChangeProfile}
+        onGeneratePlan={vi.fn()}
+        isGenerating={false}
+      />,
+    );
+    await user.click(screen.getByLabelText(/Children/i));
+    expect(onChangeProfile).toHaveBeenCalledWith(
+      expect.objectContaining({ vulnerable_members: [] }),
+    );
+    profileView.unmount();
+
+    const onSelect = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify([
+              {
+                name: 'Delhi',
+                admin1: 'Delhi',
+                country: 'India',
+                latitude: 28.61,
+                longitude: 77.21,
+                timezone: 'Asia/Kolkata',
+              },
+              {
+                name: 'Dehradun',
+                admin1: 'Uttarakhand',
+                country: 'India',
+                latitude: 30.31,
+                longitude: 78.03,
+                timezone: 'Asia/Kolkata',
+              },
+            ]),
+            { status: 200 },
+          ),
+      ),
+    );
+    render(<CitySearchInput location={DEFAULT_LOCATION} onSelectLocation={onSelect} />);
+    const combo = screen.getByRole('combobox');
+    expect(combo).not.toHaveAttribute('aria-controls');
+
+    await user.type(combo, 'De');
+    expect(await screen.findByRole('option', { name: /Dehradun/i })).toBeInTheDocument();
+    expect(combo).toHaveAttribute('aria-controls', 'city-search-listbox');
+
+    await user.keyboard('{Enter}');
+    expect(onSelect).not.toHaveBeenCalled();
+    await user.keyboard('{ArrowUp}{ArrowDown}{ArrowDown}{ArrowUp}{Enter}');
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ name: 'Delhi, Delhi' }));
+
+    await user.type(combo, 'De');
+    expect(await screen.findByRole('option', { name: /Delhi/i })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('covers cached Gemini UI states, simulation toggle off, speech onerror, and SmogChat guards', async () => {
+    const user = userEvent.setup();
+    const onChangeSim = vi.fn();
+    render(<SimulationOverrideCard simulatedNaqi={455} onChangeSimulatedNaqi={onChangeSim} />);
+    await user.click(screen.getByLabelText(/Manual Severe Smog Simulation Override/i));
+    await user.click(screen.getByRole('button', { name: /Exit Severe Smog Simulation/i }));
+    expect(onChangeSim).toHaveBeenCalledWith(null);
+
+    const fakeAq = {
+      location_name: 'Delhi',
+      latitude: 28.61,
+      longitude: 77.2,
+      timezone: 'Asia/Kolkata',
+      is_simulated: false,
+      current_naqi: 120,
+      current_category: 'Moderate' as const,
+      dominant_pollutant: 'PM2.5',
+      us_aqi: 140,
+      current_pollutants: {
+        pm2_5: 65,
+        pm10: 100,
+        nitrogen_dioxide: 30,
+        ozone: 40,
+        carbon_monoxide_ug: 700,
+      },
+      safe_window: {
+        start_time: '14:00',
+        end_time: '16:00',
+        avg_pm2_5: 55,
+        avg_naqi: 92,
+        naqi_category: 'Satisfactory' as const,
+        advisory: 'Ok',
+      },
+      inversion_peak: { peak_time: '07:00', peak_pm2_5: 90, peak_naqi: 200, reason: 'Peak' },
+      hourly_forecast: [],
+      cached: true,
+    };
+    render(<SmogDashboard airQuality={fakeAq} isLoading={false} error={null} />);
+    expect(screen.getByText(/Cached \(15m\)/i)).toBeInTheDocument();
+
+    render(
+      <ActionPlanPanel
+        planResponse={{
+          plan: {
+            summary: 'Gemini summary',
+            daily_routine: [
+              {
+                period: 'Morning',
+                time_window: '06-10',
+                title: 'M',
+                action: 'A',
+                why_it_helps: 'W',
+              },
+              {
+                period: 'Afternoon',
+                time_window: '14-16',
+                title: 'A',
+                action: 'A',
+                why_it_helps: 'W',
+              },
+              {
+                period: 'Evening',
+                time_window: '17-21',
+                title: 'E',
+                action: 'A',
+                why_it_helps: 'W',
+              },
+              { period: 'Night', time_window: '21-06', title: 'N', action: 'A', why_it_helps: 'W' },
+            ],
+            iaq_hacks: [],
+            sustainable_alternatives: [],
+            community_action_card: null,
+            recommended_action_ids: [],
+          },
+          source: 'gemini',
+          model_used: 'gemini-3.8-flash',
+          cached: true,
+          medical_disclaimer: 'Note',
+          air_quality: fakeAq,
+        }}
+        isLoading={false}
+        error={null}
+        onReadPlan={vi.fn()}
+        speechSupported={true}
+      />,
+    );
+    expect(screen.getByText(/Gemini \(gemini-3\.8-flash\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Cached \(30m\)/i)).toBeInTheDocument();
+
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    const { container } = render(
+      <SmogChat
+        messages={[]}
+        onSendQuestion={onSend}
+        isSending={false}
+        error={null}
+        locationName="Delhi"
+        currentNaqi={null}
+      />,
+    );
+    const form = container.querySelector('form');
+    if (form) fireEvent.submit(form);
+    expect(onSend).not.toHaveBeenCalled();
+
+    const onEnd = vi.fn();
+    vi.stubGlobal('speechSynthesis', {
+      cancel: vi.fn(),
+      speak: vi.fn((u: { onerror?: () => void }) => u.onerror?.()),
+    });
+    vi.stubGlobal(
+      'SpeechSynthesisUtterance',
+      class {
+        onerror?: () => void;
+      },
+    );
+    speakText('Test error', undefined, onEnd);
+    expect(onEnd).toHaveBeenCalled();
+
+    vi.stubGlobal('speechSynthesis', undefined);
+    const { result: accNoSpeech } = renderHook(() => useAccessibility());
+    act(() => accNoSpeech.current.toggleReadAloud('No speech'));
+    expect(accNoSpeech.current.speechSupported).toBe(false);
+  });
+
+  it('prevents stale aborted requests from clearing loading flags and covers empty error messages', async () => {
+    let rejectFirst: ((err: unknown) => void) | undefined;
+    let resolveSecond: ((val: Response) => void) | undefined;
+    let callCount = 0;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve, reject) => {
+            callCount += 1;
+            if (callCount === 1) {
+              rejectFirst = reject;
+            } else {
+              resolveSecond = resolve;
+            }
+          }),
+      ),
+    );
+
+    const {
+      result: aqiRace,
+      rerender,
+      unmount: unmountAqiRace,
+    } = renderHook(({ sim }) => useAqiState(DEFAULT_LOCATION, sim), {
+      initialProps: { sim: null as number | null },
+    });
+    expect(aqiRace.current.aqiLoading).toBe(true);
+    await act(async () => {
+      rerender({ sim: 450 });
+      rejectFirst?.(new Error('late stale rejection'));
+    });
+    expect(aqiRace.current.aqiLoading).toBe(true);
+    await act(async () => {
+      resolveSecond?.(new Response('', { status: 500 }));
+      await Promise.resolve();
+    });
+    expect(aqiRace.current.aqiLoading).toBe(false);
+    unmountAqiRace();
+
+    let rejectPending: ((err: unknown) => void) | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((_resolve, reject) => {
+            rejectPending = reject;
+          }),
+      ),
+    );
+    const { result: pendingChat, unmount: unmountChat } = renderHook(() =>
+      useChatState(DEFAULT_LOCATION, null, { current: DEFAULT_PROFILE }),
+    );
+    await act(async () => {
+      void pendingChat.current.handleSendChat('Pending');
+    });
+    unmountChat();
+
+    const { unmount: unmountPlan } = renderHook(() =>
+      usePlanState(DEFAULT_LOCATION, null, { current: DEFAULT_PROFILE }, vi.fn(), vi.fn()),
+    );
+    unmountPlan();
+    await act(async () => {
+      rejectPending?.(new Error('late after unmount'));
+      await Promise.resolve();
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new Error('');
+      }),
+    );
+    const profileRef = { current: DEFAULT_PROFILE };
+    const { result: aqiEmpty } = renderHook(() => useAqiState(DEFAULT_LOCATION, null));
+    await waitFor(() => expect(aqiEmpty.current.aqiError).toBe('Could not load air quality data.'));
+
+    const { result: planEmpty } = renderHook(() =>
+      usePlanState(DEFAULT_LOCATION, null, profileRef, vi.fn(), vi.fn()),
+    );
+    await waitFor(() =>
+      expect(planEmpty.current.planError).toBe('Could not generate clean-air action plan.'),
+    );
+
+    const { result: chatHook } = renderHook(() => useChatState(DEFAULT_LOCATION, null, profileRef));
+    await act(async () => {
+      await chatHook.current.handleSendChat('Hi');
+    });
+    expect(chatHook.current.chatError).toBe('Could not reach VayuMitra assistant.');
+
+    const { result: impactHook, unmount: unmountImpact } = renderHook(() => useImpactState(null));
+    await act(async () => {
+      await Promise.resolve();
+      impactHook.current.toggleImpactAction('hepa_purifier_auto');
+    });
+    expect(impactHook.current.selectedActionIds).toContain('hepa_purifier_auto');
+    await act(async () => {
+      impactHook.current.toggleImpactAction('hepa_purifier_auto');
+    });
+    expect(impactHook.current.selectedActionIds).not.toContain('hepa_purifier_auto');
+    unmountImpact();
   });
 });

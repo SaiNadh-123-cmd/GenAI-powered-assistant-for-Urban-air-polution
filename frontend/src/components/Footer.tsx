@@ -1,3 +1,4 @@
+/** Semantic footer documenting telemetry provenance and non-medical advisory scope. */
 export function Footer() {
   return (
     <footer className="mt-10 border-t border-slate-200 bg-white py-6 text-xs text-slate-600 hc-surface hc-muted">

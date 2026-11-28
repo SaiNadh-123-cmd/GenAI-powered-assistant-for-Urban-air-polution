@@ -6,6 +6,7 @@ import { formatHourLabel } from '../../shared/naqi';
 import type {
   ActionPlanContent,
   AirQualityResponse,
+  ChatHistoryTurn,
   ChatResponse,
   CommunityActionCard,
   IAQHack,
@@ -144,51 +145,74 @@ export function generateFallbackPlan(
   };
 }
 
+function buildContinuityNote(history: readonly ChatHistoryTurn[]): string {
+  const previousUserTurn = [...history].reverse().find((turn) => turn.role === 'user');
+  return previousUserTurn
+    ? ` Building on your earlier note ("${previousUserTurn.content.slice(0, 80)}"),`
+    : '';
+}
+
+function buildTopicAnswer(
+  question: string,
+  profile: UserProfile,
+  aq: AirQualityResponse,
+  safeRange: string,
+  peakTime: string,
+  continuity: string,
+): { answer: string; why_it_matters: string[] } {
+  const prefix = continuity ? 'Building on your prior context: ' : '';
+  if (/(window|ventilat|walk|exercise|outside|park)/i.test(question)) {
+    return {
+      answer: `${prefix}In ${aq.location_name}, current NAQI is ${aq.current_naqi} (${aq.current_category}, PM2.5 ${aq.current_pollutants.pm2_5} µg/m³). Avoid outdoor exercise near the ${peakTime} inversion peak. Your lowest-pollution 2-hour window is ${safeRange} (avg PM2.5 ${aq.safe_window.avg_pm2_5} µg/m³) — use that slot only for brief cross-ventilation or essential errands.`,
+      why_it_matters: [
+        'Afternoon solar heating deepens the mixing layer, diluting ground-level PM2.5.',
+        'Vigorous outdoor exercise increases breathing rate 5-10x, multiplying inhaled fine particulates.',
+      ],
+    };
+  }
+  if (/(mask|n95|purifier|diy|corsi|filter|indoor)/i.test(question)) {
+    return {
+      answer: `${prefix}With outdoor PM2.5 at ${aq.current_pollutants.pm2_5} µg/m³ in ${aq.location_name}, combine wet mopping, draft sealing, and a DIY MERV-13 Corsi-Rosenthal box (<₹2,000) or True HEPA H13 purifier in a closed bedroom; outdoors, wear a snug N95/FFP2 mask.`,
+      why_it_matters: [
+        'Cloth/surgical masks lack tight edge seals for 2.5 µm particles.',
+        'Closing bedroom doors keeps filtered clean air from escaping into unsealed corridors.',
+      ],
+    };
+  }
+  return {
+    answer: `Based on ${aq.location_name}'s live NAQI of ${aq.current_naqi} (${aq.current_category}) and dominant pollutant ${aq.dominant_pollutant},${continuity} keep windows sealed near the ${peakTime} inversion peak, ventilate briefly during ${safeRange}, and follow your ${profile.budget_tier.replace('_', ' ')} IAQ steps.`,
+    why_it_matters: [
+      'Timing ventilation to the afternoon mixing window cuts indoor PM2.5 ingress by ~20%.',
+      'Eliminating indoor smoke (incense, frying fumes) avoids stacking indoor peaks atop ambient smog.',
+    ],
+  };
+}
+
 /** Generate a grounded, deterministic Q&A reply explaining exposure and emission reductions. */
 export function generateFallbackChatReply(
   question: string,
   profile: UserProfile,
   aq: AirQualityResponse,
+  history: readonly ChatHistoryTurn[] = [],
 ): ChatResponse {
   const safeRange = `${formatHourLabel(aq.safe_window.start_time)}-${formatHourLabel(aq.safe_window.end_time)}`;
   const peakTime = formatHourLabel(aq.inversion_peak.peak_time);
-  const disclaimer = getMedicalDisclaimer(
-    aq.current_category,
-    profile.vulnerable_members,
-    profile.language,
+  const { answer, why_it_matters } = buildTopicAnswer(
+    question,
+    profile,
+    aq,
+    safeRange,
+    peakTime,
+    buildContinuityNote(history),
   );
-
-  if (/(window|ventilat|walk|exercise|outside|park)/i.test(question)) {
-    return {
-      answer: `In ${aq.location_name}, current NAQI is ${aq.current_naqi} (${aq.current_category}, PM2.5 ${aq.current_pollutants.pm2_5} µg/m³). Avoid outdoor exercise near the ${peakTime} inversion peak. Your lowest-pollution 2-hour window is ${safeRange} (avg PM2.5 ${aq.safe_window.avg_pm2_5} µg/m³) — use that slot only for brief cross-ventilation or essential errands.`,
-      why_it_matters: [
-        'Afternoon solar heating deepens the mixing layer, diluting ground-level PM2.5.',
-        'Vigorous outdoor exercise increases breathing rate 5-10x, multiplying inhaled fine particulates.',
-      ],
-      source: 'deterministic_fallback',
-      medical_disclaimer: disclaimer,
-    };
-  }
-
-  if (/(mask|n95|purifier|diy|corsi|filter|indoor)/i.test(question)) {
-    return {
-      answer: `With outdoor PM2.5 at ${aq.current_pollutants.pm2_5} µg/m³ in ${aq.location_name}, combine wet mopping, draft sealing, and a DIY MERV-13 Corsi-Rosenthal box (<₹2,000) or True HEPA H13 purifier in a closed bedroom; outdoors, wear a snug N95/FFP2 mask.`,
-      why_it_matters: [
-        'Cloth/surgical masks lack tight edge seals for 2.5 µm particles.',
-        'Closing bedroom doors keeps filtered clean air from escaping into unsealed corridors.',
-      ],
-      source: 'deterministic_fallback',
-      medical_disclaimer: disclaimer,
-    };
-  }
-
   return {
-    answer: `Based on ${aq.location_name}'s live NAQI of ${aq.current_naqi} (${aq.current_category}) and dominant pollutant ${aq.dominant_pollutant}, keep windows sealed near the ${peakTime} inversion peak, ventilate briefly during ${safeRange}, and follow your ${profile.budget_tier.replace('_', ' ')} IAQ steps.`,
-    why_it_matters: [
-      'Timing ventilation to the afternoon mixing window cuts indoor PM2.5 ingress by ~20%.',
-      'Eliminating indoor smoke (incense, frying fumes) avoids stacking indoor peaks atop ambient smog.',
-    ],
+    answer,
+    why_it_matters,
     source: 'deterministic_fallback',
-    medical_disclaimer: disclaimer,
+    medical_disclaimer: getMedicalDisclaimer(
+      aq.current_category,
+      profile.vulnerable_members,
+      profile.language,
+    ),
   };
 }

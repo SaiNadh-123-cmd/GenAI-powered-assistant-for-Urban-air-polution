@@ -30,13 +30,17 @@ export function useCitySearch(query: string): UseCitySearchReturn {
       setIsSearching(true);
       try {
         const matches = await searchCities(trimmed, controller.signal);
-        setResults(matches);
+        if (!controller.signal.aborted) {
+          setResults(matches);
+        }
       } catch (err) {
-        if ((err as Error).name !== 'AbortError') {
+        if ((err as Error).name !== 'AbortError' && !controller.signal.aborted) {
           setResults([]);
         }
       } finally {
-        setIsSearching(false);
+        if (!controller.signal.aborted) {
+          setIsSearching(false);
+        }
       }
     }, CITY_SEARCH_DEBOUNCE_MS);
 

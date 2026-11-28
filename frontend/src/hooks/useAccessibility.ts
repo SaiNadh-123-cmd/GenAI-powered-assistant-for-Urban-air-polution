@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { TextScale } from '../types';
 import { isSpeechSupported, speakText, stopSpeech } from '../utils/speech';
 
@@ -28,19 +28,22 @@ export function useAccessibility(): UseAccessibilityReturn {
 
   useEffect(() => () => stopSpeech(), []);
 
-  const toggleReadAloud = (summaryText: string): void => {
-    if (!isSpeechSupported()) return;
-    if (isSpeaking) {
-      stopSpeech();
-      setIsSpeaking(false);
-      return;
-    }
-    speakText(
-      summaryText,
-      () => setIsSpeaking(true),
-      () => setIsSpeaking(false),
-    );
-  };
+  const toggleReadAloud = useCallback(
+    (summaryText: string): void => {
+      if (!isSpeechSupported()) return;
+      if (isSpeaking) {
+        stopSpeech();
+        setIsSpeaking(false);
+        return;
+      }
+      speakText(
+        summaryText,
+        () => setIsSpeaking(true),
+        () => setIsSpeaking(false),
+      );
+    },
+    [isSpeaking],
+  );
 
   return {
     highContrast,

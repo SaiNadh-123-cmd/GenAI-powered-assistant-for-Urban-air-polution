@@ -66,7 +66,7 @@ function ActionPlanEmptyState({ isLoading }: { isLoading: boolean }) {
       className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hc-surface"
     >
       <h2 id="plan-heading" className="text-lg font-semibold text-slate-900 hc-muted">
-        Personalized Clean-Air Action Plan
+        3. Personalized Clean-Air Action Plan
       </h2>
       <p className="mt-2 text-sm text-slate-600 hc-muted">
         {isLoading
@@ -90,7 +90,7 @@ export function ActionPlanPanel({
       <AlertBanner
         id="action-plan"
         headingId="plan-heading"
-        title="Personalized Clean-Air Action Plan"
+        title="3. Personalized Clean-Air Action Plan"
         message={error}
         variant="error"
       />

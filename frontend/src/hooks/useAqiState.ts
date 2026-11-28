@@ -37,13 +37,17 @@ export function useAqiState(
         },
         controller.signal,
       );
-      setAirQuality(snapshot);
+      if (!controller.signal.aborted) {
+        setAirQuality(snapshot);
+      }
     } catch (err) {
-      if ((err as Error).name !== 'AbortError') {
+      if ((err as Error).name !== 'AbortError' && !controller.signal.aborted) {
         setAqiError((err as Error).message || 'Could not load air quality data.');
       }
     } finally {
-      setAqiLoading(false);
+      if (!controller.signal.aborted) {
+        setAqiLoading(false);
+      }
     }
   }, [location, simulatedNaqi]);
 
